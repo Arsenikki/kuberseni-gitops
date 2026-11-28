@@ -588,3 +588,29 @@ automation:
                       {{ gaming_status is defined and gaming_status.get('status') == 200 and data.get('running', true) == false }}
                 then:
                   - action: script.living_room_gaming_stop
+
+  # Mirror input_select.living_room_gaming_profile onto the Formovie tvQuickActions
+  # Gaming menu so the active profile shows a checkmark even when the projector wakes.
+  - id: living_room_gaming_sync_tvqa_menu
+    alias: "Gaming: sync tvQuickActions menu active profile"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_select.living_room_gaming_profile
+      - trigger: state
+        entity_id: media_player.living_room_tv
+        to: "on"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: media_player.living_room_tv
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ states('input_select.living_room_gaming_profile') in ['auto', '1080p', '4k_hdr', 'pyrowave'] }}
+    actions:
+      - action: shell_command.tvqa_sync_gaming_menu
+        data:
+          profile: "{{ states('input_select.living_room_gaming_profile') }}"
+        continue_on_error: true

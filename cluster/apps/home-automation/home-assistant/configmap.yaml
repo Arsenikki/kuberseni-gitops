@@ -279,6 +279,16 @@ data:
         rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
         tok = rpc("createAccessToken")["result"]["AccessToken"];
         rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "ARC"})'
+      # Keep Formovie tvQuickActions Gaming menu item labels/icons in sync with the active stream profile.
+      tvqa_sync_gaming_menu: >-
+        python3 -c 'import json, urllib.request;
+        u = "http://192.168.1.151:7878/api/menus/b16844dd-bd3d-437f-82b2-2377d5f215ff";
+        p = {{ (profile | default("auto")) | tojson }};
+        m = json.loads(urllib.request.urlopen(u, timeout=3).read());
+        s = {"74d4cb31-f0ad-4f84-9b18-0f5f6747f099": ("1080p SDR", p == "1080p"), "24a5f964-5e62-46ae-9795-6b3b94e57b40": ("4K HEVC", p in ("4k_hdr", "auto")), "bb120815-8e31-4580-9bf8-e1a58bd55564": ("4K PyroWave", p == "pyrowave")};
+        before = json.dumps(m, sort_keys=True);
+        [a.update({"f": ("\u2713 " if active else "") + label, "g": "gmd_check_circle" if active else ""}) for a in m.get("actions", {}).values() if a.get("b") in s for label, active in [s[a["b"]]]];
+        json.dumps(m, sort_keys=True) != before and urllib.request.urlopen(urllib.request.Request(u, data=json.dumps(m).encode(), headers={"Content-Type": "application/json"}, method="PUT"), timeout=3)'
 
     # Import other configs
     adaptive_lighting: !include adaptive_lighting_config.yaml
