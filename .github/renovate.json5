@@ -20,6 +20,8 @@
   "rebaseWhen": "conflicted",
   "platformAutomerge": true,
   "osvVulnerabilityAlerts": true,
+  // Label vulnerability-fix PRs so they stand out; Jeeves still reviews them like any other.
+  "vulnerabilityAlerts": { "addLabels": ["security"] },
   // ArgoCD Application manifests reference Helm charts (chart + targetRevision)
   "argocd": {
     "managerFilePatterns": [
@@ -58,6 +60,32 @@
       "description": ["Keep philips-bridge on python 3.12"],
       "matchFileNames": ["cluster/apps/home-automation/philips-bridge/**"],
       "matchPackageNames": ["python"],
+      "enabled": false
+    },
+    // Cluster versions move deliberately, one minor at a time (control planes can't skip a
+    // minor and each Talos release caps the Kubernetes minor it supports), so only patch
+    // updates are proposed. kubectl follows the cluster minor (±1 skew; it drives
+    // infra/scripts/talos-drain-check.sh). Bump both by hand after a cluster upgrade.
+    {
+      "description": ["Kubernetes + kubectl: patch updates only; minors are planned cluster upgrades"],
+      "matchPackageNames": ["kubernetes/kubernetes", "kubectl"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    // Longhorn can't skip a minor version on upgrade (1.11 -> 1.13 is refused), so open one
+    // PR per minor and merge them in order, letting volumes settle in between.
+    {
+      "description": ["Longhorn: one PR per minor version, never skip a minor"],
+      "matchPackageNames": ["longhorn"],
+      "matchDatasources": ["helm"],
+      "separateMultipleMinor": true
+    },
+    // A Postgres major can't start on the old data directory (no pg_upgrade in these
+    // manifests): the pod crash-loops. Majors are a planned dump/restore migration.
+    {
+      "description": ["No Postgres/PostGIS majors: they need a data migration"],
+      "matchPackageNames": ["postgres", "postgis/postgis"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
     // automerge
