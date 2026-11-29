@@ -17,6 +17,43 @@ data:
     # Loads default set of integrations. Do not remove.
     default_config:
 
+    # Themes (themes/*.yaml → ConfigMap home-assistant-themes), reloaded live by
+    # the packages-reload sidecar.
+    frontend:
+      themes: !include_dir_merge_named themes
+
+    # Dashboards generated from dashboards/src (node dashboards/generate.mjs),
+    # shipped as the home-assistant-dashboards ConfigMap. YAML mode: not editable in
+    # the UI, git is the source. HA re-reads a file when it changes and the sidecar
+    # tells open screens to refresh. Home is the main one; the others are device
+    # dashboards (tablets, projector), hidden from the sidebar.
+    lovelace:
+      dashboards:
+        dashboard-home:
+          mode: yaml
+          filename: dashboards/dashboard-home.json
+          title: Home
+          icon: mdi:home
+          show_in_sidebar: true
+        kitchen-tablet:
+          mode: yaml
+          filename: dashboards/kitchen-tablet.json
+          title: Kitchen
+          icon: mdi:silverware-fork-knife
+          show_in_sidebar: false
+        bedroom-tablet:
+          mode: yaml
+          filename: dashboards/bedroom-tablet.json
+          title: Bedroom
+          icon: mdi:bed
+          show_in_sidebar: false
+        living-room-projector:
+          mode: yaml
+          filename: dashboards/living-room-projector.json
+          title: Projector
+          icon: mdi:projector
+          show_in_sidebar: false
+
     # Enable rest api for Temporal.io usage
     api:
 
@@ -39,7 +76,7 @@ data:
             - light
             - switch
           exclude_entity_globs:
-            - switch.adaptive_lighting_adapt_*
+            - switch.adaptive_lighting_*_adapt_*
             - switch.*_do_not_disturb
       - name: virtual_accessories
         port: 21065
@@ -77,6 +114,12 @@ data:
           - light.lobby_candle_light_01
           - light.lobby_candle_light_02
           - light.lobby_candle_light_03
+      # Master bedroom bathroom (packages/bathroom_lights.yaml)
+      - platform: group
+        name: "bathroom_all_lights"
+        entities:
+          - light.bathroom_light_01
+          - light.bathroom_light_02
 
     # Configure selectors
     input_select:
@@ -94,12 +137,14 @@ data:
           - cleaning
           - spinning
         initial: normal
-      bathroom_mood_light_mode:
+      # White tone of the bathroom lights, see packages/bathroom_lights.yaml.
+      bathroom_light_tone:
         options:
-          - cold
+          - auto
+          - candle
           - warm
-          - hot
-          - violet
+          - soft
+          - bright
 
     # Homelab infra reachability checks (up/down). Internal svc URLs bypass
     # Authentik; LAN hosts use verify_ssl:false for self-signed certs.
@@ -201,14 +246,19 @@ data:
             json_attributes:
               - items
 
-    # Living-room gaming remote control (Bazzite Moonlight launcher + Sunshine probe).
+    # Living-room gaming remote control (Bazzite launcher + Punktfunk/Apollo host probes).
     rest_command:
       bazzite_gaming_status:
         url: "http://192.168.1.51:8765/status"
         method: GET
         timeout: 5
+      bazzite_gaming_host_ready:
+        url: "http://192.168.1.51:8765/host-ready"
+        method: GET
+        timeout: 8
       bazzite_gaming_start:
-        url: "http://192.168.1.51:8765/start"
+        # Optional data: profile (auto|1080p|4k_hdr|pyrowave), app, restart. No data keeps the old defaults.
+        url: "http://192.168.1.51:8765/start?profile={{ profile | default('auto') | urlencode }}&app={{ app | default('Steam Big Picture') | urlencode }}&restart={{ 'true' if (restart | default(false) | string | lower) in ['true', '1', 'yes', 'on'] else 'false' }}"
         method: POST
         timeout: 15
       bazzite_gaming_stop:
@@ -238,6 +288,44 @@ data:
         d.connect(rsa_keys=[s], auth_timeout_s=5);
         d.shell("settings put global tv_picture_video_game_mode 0");
         d.close()'
+      projector_game_mode_toggle: >-
+        python3 -c 'from adb_shell.adb_device import AdbDeviceTcp;
+        from adb_shell.auth.sign_pythonrsa import PythonRSASigner;
+        s = PythonRSASigner(open("/config/.storage/adbkey.pub").read(), open("/config/.storage/adbkey").read());
+        d = AdbDeviceTcp("192.168.1.151", 5555, default_transport_timeout_s=5);
+        d.connect(rsa_keys=[s], auth_timeout_s=5);
+        cur = (d.shell("settings get global tv_picture_video_game_mode") or "").strip();
+        d.shell("settings put global tv_picture_video_game_mode " + ("0" if cur == "1" else "1"));
+        d.close()'
+      # Switch Samsung HW-Q990H (reserved at .152) via local HTTPS JSON-RPC (port 1516).
+      soundbar_input_hdmi1: >-
+        python3 -c 'import urllib.request, ssl, json;
+        ctx = ssl._create_unverified_context();
+        rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
+        tok = rpc("createAccessToken")["result"]["AccessToken"];
+        rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "HDMI_IN1"})'
+      soundbar_input_hdmi2: >-
+        python3 -c 'import urllib.request, ssl, json;
+        ctx = ssl._create_unverified_context();
+        rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
+        tok = rpc("createAccessToken")["result"]["AccessToken"];
+        rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "HDMI_IN2"})'
+      soundbar_input_arc: >-
+        python3 -c 'import urllib.request, ssl, json;
+        ctx = ssl._create_unverified_context();
+        rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
+        tok = rpc("createAccessToken")["result"]["AccessToken"];
+        rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "ARC"})'
+      # Keep Formovie tvQuickActions Gaming menu item labels/icons in sync with the active stream profile.
+      tvqa_sync_gaming_menu: >-
+        python3 -c 'import json, urllib.request;
+        u = "http://192.168.1.151:7878/api/menus/b16844dd-bd3d-437f-82b2-2377d5f215ff";
+        p = {{ (profile | default("auto")) | tojson }};
+        m = json.loads(urllib.request.urlopen(u, timeout=3).read());
+        s = {"74d4cb31-f0ad-4f84-9b18-0f5f6747f099": ("1080p SDR", p == "1080p"), "24a5f964-5e62-46ae-9795-6b3b94e57b40": ("4K HEVC", p in ("4k_hdr", "auto")), "bb120815-8e31-4580-9bf8-e1a58bd55564": ("4K PyroWave", p == "pyrowave")};
+        before = json.dumps(m, sort_keys=True);
+        [a.update({"f": ("\u2713 " if active else "") + label, "g": "gmd_check_circle" if active else ""}) for a in m.get("actions", {}).values() if a.get("b") in s for label, active in [s[a["b"]]]];
+        json.dumps(m, sort_keys=True) != before and urllib.request.urlopen(urllib.request.Request(u, data=json.dumps(m).encode(), headers={"Content-Type": "application/json"}, method="PUT"), timeout=3)'
 
     # Import other configs
     adaptive_lighting: !include adaptive_lighting_config.yaml
@@ -245,66 +333,60 @@ data:
     script: !include scripts.yaml
     scene: !include scenes.yaml
 
+  # One Adaptive Lighting switch per zone. Brightness/colour ranges below are the
+  # "medium" level (bathroom: maximum brightness, 4000K); packages/adaptive_lighting.yaml
+  # re-applies the selected
+  # input_select.adaptive_lighting_level (and the cozy sleep settings) to every
+  # zone with adaptive_lighting.change_switch_settings. Sleep mode is "cozy":
+  # bedroom and bathroom from 21:00 to 06:00. pause_changed: a brightness bump
+  # only pauses brightness, the colour keeps adapting (and vice versa).
   adaptive_lighting_config.yaml: |
-    - name: "Low"
-      lights: &lights [
-        light.kitchen_led_strip_01,
-        light.kitchen_led_strip_02,
-        light.living_room_corner_light_01,
-        light.living_room_corner_light_02,
-        light.lobby_candle_light_01,
-        light.lobby_candle_light_02,
-        light.lobby_candle_light_03,
-        light.bedroom_light_01
-      ]
-      prefer_rgb_color: false
-      transition: 45
-      initial_transition: 1
-      interval: 90
-      min_brightness: 1
-      max_brightness: 10
-      min_color_temp: 2500
-      max_color_temp: 3000
-      sleep_brightness: 1
-      sleep_color_temp: 1000
-      take_over_control: true
-      detect_non_ha_changes: false
-      adapt_only_on_bare_turn_on: true
-
-    - name: "Medium"
-      lights: *lights
+    - name: "Living"
+      lights:
+        - light.kitchen_led_strip_01
+        - light.kitchen_led_strip_02
+        - light.living_room_corner_light_01
+        - light.living_room_corner_light_02
+        - light.lobby_candle_light_01
+        - light.lobby_candle_light_02
+        - light.lobby_candle_light_03
       prefer_rgb_color: false
       transition: 45
       initial_transition: 1
       interval: 90
       min_brightness: 5
-      max_brightness: 40
+      max_brightness: 60
       min_color_temp: 2500
       max_color_temp: 4000
-      sleep_brightness: 1
-      sleep_color_temp: 1000
+      sleep_brightness: 15
+      sleep_color_temp: 2200
       take_over_control: true
+      take_over_control_mode: pause_changed
       detect_non_ha_changes: false
       adapt_only_on_bare_turn_on: true
 
-    - name: "High"
-      lights: *lights
+    - name: "Bedroom"
+      lights:
+        - light.bedroom_light_01
       prefer_rgb_color: false
       transition: 45
       initial_transition: 1
       interval: 90
-      min_brightness: 10
-      max_brightness: 80
+      min_brightness: 5
+      max_brightness: 60
       min_color_temp: 2500
-      max_color_temp: 5000
-      sleep_brightness: 1
-      sleep_color_temp: 1000
+      max_color_temp: 4000
+      sleep_brightness: 15
+      sleep_color_temp: 2200
       take_over_control: true
+      take_over_control_mode: pause_changed
       detect_non_ha_changes: false
       adapt_only_on_bare_turn_on: true
 
-    - name: "Maximum"
-      lights: *lights
+    - name: "Bathroom"
+      lights:
+        - light.bathroom_light_01
+        - light.bathroom_light_02
       prefer_rgb_color: false
       transition: 45
       initial_transition: 1
@@ -312,9 +394,10 @@ data:
       min_brightness: 20
       max_brightness: 100
       min_color_temp: 2500
-      max_color_temp: 5000
-      sleep_brightness: 1
-      sleep_color_temp: 1000
+      max_color_temp: 4000
+      sleep_brightness: 15
+      sleep_color_temp: 2200
       take_over_control: true
+      take_over_control_mode: pause_changed
       detect_non_ha_changes: false
       adapt_only_on_bare_turn_on: true
