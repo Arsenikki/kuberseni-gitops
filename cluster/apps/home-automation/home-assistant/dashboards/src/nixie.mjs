@@ -225,14 +225,19 @@ const playerBig = {
     type: 'custom:mini-media-player', entity: PLAYER, name: PROJ ? 'Living Room' : 'Music', artwork: 'full-cover', source: 'icon', info: 'short',
     hide: { power: true, source: true, icon: true, name: false, info: false, controls: false, volume: VOLHIDE, mute: VOLHIDE, progress: false },
     tap_action: LIBRARY, hold_action: { action: 'more-info' },
+    // mini-media-player only fires tap_action from the title area, not the artwork,
+    // so the library also gets a round button in the artwork's top-right corner.
+    ...(PROJ ? {} : { shortcuts: { columns: 1, buttons: [{ icon: 'mdi:music-box-multiple', type: 'service', id: 'button.press', data: { entity_id: LIBRARY.target.entity_id } }] } }),
     card_mod: { style: {
       '.': `ha-card { ${imp(CARD)} height: ${PLAYER_H} !important; min-height: ${PLAYER_H} !important; overflow: hidden; ${VARS} --mini-media-player-progress-height: 22px; --mmp-progress-height: 22px; --mini-media-player-accent-color: ${AMBER}; --mini-media-player-base-color: #FFE2C0; }
         ha-card::before { display: none !important; padding-top: 0 !important; }
         .mmp-player { position: relative !important; height: 100% !important; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: flex-end !important; padding: 14px 18px 34px !important; background: linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.92) 92%) !important; }
         .mmp-player__adds { position: static !important; margin-left: 0 !important; }
+        mmp-shortcuts { position: absolute !important; top: 46px !important; right: 16px !important; width: auto !important; z-index: 3; }
         .mmp__container { top: auto !important; bottom: 0 !important; margin-top: 0 !important; }
         .entity__info__name, .entity__info__media { font-family: ${MONO} !important; }`,
       'mmp-progress$': `.mmp-progress { top: auto !important; bottom: 0 !important; min-height: 40px !important; } .mmp-progress:before { background-color: rgba(0,0,0,0.6) !important; } .progress-bar, .mmp-progress[paused] .progress-bar { background-color: ${AMBER} !important; }`,
+      'mmp-shortcuts$': `.mmp-shortcuts__button { min-width: 56px !important; width: 56px !important; height: 56px !important; margin: 0 !important; border-radius: 50% !important; background: rgba(0, 0, 0, 0.45) !important; border: 1px solid rgba(255, 170, 90, 0.40) !important; color: ${AMBER2} !important; --mdc-icon-size: 28px; } .mmp-shortcuts__button::before { display: none !important; }`,
       'mmp-media-controls$': `:host { position: static !important; display: block !important; width: 100% !important; margin-top: 6px !important; } .mmp-media-controls__volume { position: absolute !important; top: 10px !important; left: 12px !important; right: 16px !important; width: auto !important; z-index: 2; } .mmp-media-controls__media { width: 100% !important; max-width: none !important; justify-content: space-evenly !important; margin: 0 !important; } .mmp-media-controls__media ha-icon-button { --mdc-icon-button-size: 62px !important; --mdc-icon-size: 38px !important; width: 62px !important; height: 62px !important; color: #FFE2C0; }`,
     } },
   },
