@@ -13,10 +13,11 @@ export const roomsRow = (theme) => {
       card: [{ height: `${theme.height}px` }, { padding: '0 10px' }, { 'border-radius': `${theme.radius}px` }, { 'box-shadow': 'none' },
         { background: theme.off.bg }, { color: theme.off.fg }, { border: `1px solid ${theme.off.border}` }],
       name: [{ 'font-family': theme.font }, { 'font-size': theme.size }, { 'letter-spacing': '0.04em' }],
-      icon: [{ width: '24px' }, { color: theme.off.fg }],
+      icon: [{ width: '24px' }, { height: '24px' }, { color: theme.off.fg }],
+      img_cell: [{ width: '24px' }, { height: '24px' }],
       grid: theme.icons === false
         ? [{ 'grid-template-areas': '"n"' }, { 'grid-template-columns': '1fr' }]
-        : [{ 'justify-content': 'center' }, { 'column-gap': '10px' }],
+        : [{ 'grid-template-areas': '"i n"' }, { 'grid-template-columns': 'min-content min-content' }, { 'justify-content': 'center' }, { 'column-gap': '12px' }],
     },
     state: [{
       value: 'on',

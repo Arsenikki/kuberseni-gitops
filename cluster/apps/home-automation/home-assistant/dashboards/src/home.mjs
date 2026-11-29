@@ -18,7 +18,7 @@ const ROOMS = [
     extra: () => [
       { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
       {
-        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier',
+        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier', styles: SOFT_FILL,
         sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
       },
       { type: 'custom:bubble-card', card_type: 'separator', name: 'Media', icon: 'mdi:television' },
@@ -80,14 +80,16 @@ const lightName = (l, r) => {
   const n = words.join(' ');
   return n[0].toUpperCase() + n.slice(1);
 };
+// Slider fill at half strength, so the label stays readable over it.
+const SOFT_FILL = '.bubble-range-fill { opacity: 0.45 !important; }';
 const notUnavailable = (entity) => [{ condition: 'state', entity, state_not: 'unavailable' }];
 const lightsOn = (lights) => `[${lights.map(l => `'${l}'`).join(', ')}] | select('is_state', 'on') | list | count`;
 
 const roomTile = (r) => ({
   type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: r.group || r.temp, name: r.name, icon: r.icon, force_icon: true,
-  card_layout: 'large', grid_options: { columns: 6 },
+  card_layout: 'large', grid_options: { columns: 6 }, scrolling_effect: false,
   state_content: [`{% set t = ${r.temp ? `states('${r.temp}') | float(none)` : 'none'} %}{% set n = ${r.lights.length ? lightsOn(r.lights) : 0} %}`
-    + `{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if ${r.lights.length} else [])) %}{{ parts | join(' · ') }}`],
+    + `{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if ${r.lights.length} else [])) %}{{ parts | join(' · ') }}`],
   button_action: { tap_action: { action: 'navigate', navigation_path: `#${r.hash}` } },
   tap_action: { action: 'navigate', navigation_path: `#${r.hash}` },
   hold_action: { action: 'navigate', navigation_path: `#${r.hash}` },
@@ -104,7 +106,7 @@ const popup = (r) => ({
       ...(r.hum ? [{ type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: r.hum, name: 'Humidity', icon: 'mdi:water-percent', grid_options: { columns: 6 } }] : [])] : []),
     ...(r.lights.length ? [{ type: 'custom:bubble-card', card_type: 'separator', name: 'Lights', icon: 'mdi:lightbulb-group' }] : []),
     ...r.lights.map(l => ({
-      type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true,
+      type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true, styles: SOFT_FILL,
       ...(r.whiteTemp ? { sub_button: [{ entity: l, sub_button_type: 'slider', light_slider_type: 'white_temp', icon: 'mdi:thermometer-lines' }] } : {}),
       visibility: notUnavailable(l),
     })),
@@ -158,6 +160,7 @@ const status = {
       when: [{ condition: 'state', entity: 'binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak', state: 'on' }],
     }),
     chip({
+      when: [{ condition: 'state', entity: 'sensor.philips_air_purifier_pm2_5', state_not: 'unavailable' }],
       icon: 'mdi:blur', entity: 'sensor.philips_air_purifier_pm2_5', tap_action: { action: 'more-info' },
       icon_color: `{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}`,
       content: `{{ states('sensor.philips_air_purifier_pm2_5') }} µg/m³`,
@@ -185,7 +188,7 @@ const lightsPopup = {
   type: 'custom:bubble-card', card_type: 'pop-up', hash: '#lights', name: 'Lights', icon: 'mdi:lightbulb-group',
   cards: ROOMS.filter(r => r.lights.length).flatMap(r => [
     { type: 'custom:bubble-card', card_type: 'separator', name: r.name, icon: r.icon },
-    ...r.lights.map(l => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true, visibility: notUnavailable(l) })),
+    ...r.lights.map(l => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true, styles: SOFT_FILL, visibility: notUnavailable(l) })),
   ]),
 };
 const musicPopup = {
@@ -194,7 +197,7 @@ const musicPopup = {
     ...music,
     { type: 'custom:bubble-card', card_type: 'separator', name: 'Volume', icon: 'mdi:volume-high' },
     ...[['media_player.kitchen_tablet', 'Kitchen'], ['media_player.bedroom', 'Bedroom'], ['media_player.q_series_soundbar', 'Living room · soundbar'], ['media_player.living_room_projector', 'Living room · projector']]
-      .map(([entity, name]) => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon: 'mdi:speaker', visibility: notUnavailable(entity) })),
+      .map(([entity, name]) => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon: 'mdi:speaker', styles: SOFT_FILL, visibility: notUnavailable(entity) })),
   ],
 };
 
