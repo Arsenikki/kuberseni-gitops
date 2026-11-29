@@ -7,7 +7,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/gethomepage/homepage
-          tag: v1.13.2
+          tag: v2.7.0
         env:
           TZ: "Europe/London"
           HOMEPAGE_ALLOWED_HOSTS: "home.arsenikki.casa"
@@ -69,3 +69,7 @@ persistence:
 
 serviceAccount:
   create: true
+
+# Tier: see cluster/apps/priority-classes/priority-classes.yaml
+defaultPodOptions:
+  priorityClassName: kuberseni-low
