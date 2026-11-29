@@ -33,3 +33,23 @@ configMapGenerator:
         # Package edits are reloaded live by the packages-reload sidecar;
         # never restart HA for them.
         reloader.stakater.com/ignore: "true"
+  # Device dashboards (generated, see dashboards/generate.mjs) and themes, mounted as
+  # directories and reloaded live by the packages-reload sidecar like the packages.
+  - name: home-assistant-dashboards
+    namespace: home-automation
+    files:
+      - dashboards/bedroom-tablet.json
+      - dashboards/kitchen-tablet.json
+      - dashboards/living-room-projector.json
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        reloader.stakater.com/ignore: "true"
+  - name: home-assistant-themes
+    namespace: home-automation
+    files:
+      - themes/nixie.yaml
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        reloader.stakater.com/ignore: "true"

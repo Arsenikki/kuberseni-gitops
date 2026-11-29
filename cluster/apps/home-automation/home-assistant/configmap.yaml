@@ -17,6 +17,36 @@ data:
     # Loads default set of integrations. Do not remove.
     default_config:
 
+    # Themes (themes/*.yaml → ConfigMap home-assistant-themes), reloaded live by
+    # the packages-reload sidecar.
+    frontend:
+      themes: !include_dir_merge_named themes
+
+    # Device dashboards generated from dashboards/src (node dashboards/generate.mjs),
+    # shipped as the home-assistant-dashboards ConfigMap. YAML mode: not editable in
+    # the UI, git is the source. HA re-reads a file when it changes and the sidecar
+    # tells open screens to refresh.
+    lovelace:
+      dashboards:
+        kitchen-tablet:
+          mode: yaml
+          filename: dashboards/kitchen-tablet.json
+          title: Kitchen
+          icon: mdi:silverware-fork-knife
+          show_in_sidebar: false
+        bedroom-tablet:
+          mode: yaml
+          filename: dashboards/bedroom-tablet.json
+          title: Bedroom
+          icon: mdi:bed
+          show_in_sidebar: false
+        living-room-projector:
+          mode: yaml
+          filename: dashboards/living-room-projector.json
+          title: Projector
+          icon: mdi:projector
+          show_in_sidebar: false
+
     # Enable rest api for Temporal.io usage
     api:
 
