@@ -424,6 +424,16 @@ in
         kea-dhcp4-server.serviceConfig.RuntimeDirectoryMode = "0750";
         prometheus-kea-exporter.serviceConfig.RuntimeDirectoryMode = "0750";
       }
+      {
+        # Unbound is the LAN's DNS (advertiseRouterDns) and serves localDns: always
+        # bring it back, whatever made it exit, and never give up after repeated
+        # failures. Forced because the upstream module sets its own Restart.
+        unbound = {
+          serviceConfig.Restart = lib.mkForce "always";
+          serviceConfig.RestartSec = lib.mkForce 2;
+          startLimitIntervalSec = 0;
+        };
+      }
     ];
 
     # pppd brings up ppp0 and its default route; networkd leaves ppp0 alone.

@@ -314,6 +314,10 @@ in
         # Names outside the domain are still forwarded upstream.
         client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 internet.test | grep -q 192.0.2.1")
 
+    with subtest("Unbound comes back by itself if it dies"):
+        router.succeed("systemctl kill --signal=SIGKILL unbound.service")
+        client.wait_until_succeeds("dig +short +time=2 +tries=1 @192.168.1.1 nas.lab.test | grep -qx 192.168.1.12", timeout=30)
+
     with subtest("Tailscale: router logs in and advertises the LAN and an exit node"):
         isp.wait_for_unit("headscale.service")
         isp.wait_for_open_port(443)
