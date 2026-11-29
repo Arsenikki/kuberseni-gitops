@@ -855,6 +855,48 @@
             },
             {
               "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "name",
+              "entity": "script.house_movie",
+              "name": "Movie",
+              "icon": "mdi:movie-open",
+              "grid_options": {
+                "columns": 6
+              },
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.house_movie"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.house_movie"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "name",
+              "entity": "script.house_goodnight",
+              "name": "Goodnight",
+              "icon": "mdi:weather-night",
+              "grid_options": {
+                "columns": 6
+              },
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.house_goodnight"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.house_goodnight"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
               "card_type": "select",
               "entity": "input_select.scene",
               "name": "House mode",
