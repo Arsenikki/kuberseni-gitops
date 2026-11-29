@@ -1,11 +1,11 @@
 ---
 # Mend Renovate Community Edition (self-hosted) — replaces the hosted Mend
-# Renovate GitHub App for this repo. Values overlay for the upstream
-# mend-renovate-ce Helm chart (see cluster/argocd/apps/renovate-ce.yaml).
+# Renovate GitHub App for this repo and Arsenikki/paseo-homelab. Values overlay
+# for the upstream mend-renovate-ce Helm chart (see cluster/argocd/apps/renovate-ce.yaml).
 #
 # Trigger model: SCHEDULER-ONLY. CE's built-in cron scans on the hour and on
 # startup; no public webhook/ingress is exposed (outbound to api.github.com
-# only). Repo config comes from this repo's existing .github/renovate.json5.
+# only). Each repo brings its own config (here: .github/renovate.json5).
 image:
   repository: ghcr.io/mend/renovate-ce
   tag: "15.12.0"
@@ -18,9 +18,11 @@ renovate:
   # (see externalsecret.yaml). The chart pulls mendRnvLicenseKey /
   # mendRnvGithubAppId / mendRnvGithubAppKey from it.
   existingSecret: "renovate-ce"
-  # Blast-radius guard: only ever act on this one repo (defence-in-depth on top
-  # of installing the GitHub App on this repo only).
-  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops"
+  # Blast-radius guard: only ever act on these repos (defence-in-depth on top of
+  # installing the GitHub App on exactly these repos; a repo must be in both).
+  # Comma-separated, no spaces. paseo-homelab: Renovate bumps the agy-acp-muzzle
+  # pin (version + SHA256) in its Dockerfile, from that repo's own renovate.json.
+  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab"
   mendRnvSyncOnStartup: "true"
   # Hourly full scan (CE default) — matches the hosted app's cadence.
   mendRnvCronJobSchedulerAll: "0 * * * *"

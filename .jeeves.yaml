@@ -34,3 +34,7 @@ review_policy: |
   external-dns, ArgoCD itself, authentik, the monitoring stack (Mimir, Loki,
   Alloy, Grafana), databases (postgres, postgis), Talos/Kubernetes versions,
   and anything that deletes resources or namespaces.
+  Renovate PRs labelled own-app/* (our own apps: digests, resepti, coachi,
+  paseo-homelab) are releases of our own code, and merging one is their
+  deploy: always extra_risky=true, so a human merges them. paseo-homelab
+  restarts every Paseo daemon, including the agents running in them.
