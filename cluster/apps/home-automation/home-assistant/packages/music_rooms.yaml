@@ -125,6 +125,10 @@ automation:
       - trigger: state
         entity_id: input_boolean.music_living_room_display
         to: "on"
+    variables:
+      # Captured first: waking the projector switches the soundbar to its TV input
+      # (CEC), which drops the soundbar player and ends the group's session.
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
     actions:
       - if:
           - condition: state
@@ -154,20 +158,34 @@ automation:
             target:
               entity_id: input_boolean.music_living_room_display
           - stop: "Projector did not come online"
-      # Waking boots into the launcher; bring Kiosk Satellite to the front once the
-      # projector has settled, and again until it is (its own foreground-app sensor;
-      # the androidtv_remote app_id lags).
+      # Waking boots into the launcher. Start Kiosk Satellite through the Android TV
+      # integration (and its own bring-to-front) once the projector has settled, and
+      # once more shortly after; neither its foreground-app sensor nor androidtv's
+      # app_id reports reliably on the projector, so there is nothing to wait on.
       - repeat:
+          count: 2
           sequence:
-            - delay: 5
+            - delay: 8
+            - action: remote.turn_on
+              target:
+                entity_id: remote.living_room_tv
+              data:
+                activity: me.jxl.kiosk_satellite
+              continue_on_error: true
             - action: button.press
               target:
                 entity_id: button.living_room_projector_bring_to_front
               continue_on_error: true
-            - wait_template: "{{ is_state('sensor.living_room_projector_foreground_app', 'me.jxl.kiosk_satellite') }}"
-              timeout: 10
-          until: "{{ wait.completed or repeat.index >= 4 }}"
       - action: script.music_rooms_apply
+      - if:
+          - condition: template
+            value_template: "{{ was_playing }}"
+        then:
+          - delay: 3
+          - action: media_player.media_play
+            target:
+              entity_id: media_player.all_rooms
+            continue_on_error: true
 
   - id: music_living_room_display_off
     alias: "Music rooms: living room display off"
@@ -181,14 +199,13 @@ automation:
       # Captured before the projector goes off and takes the group's session with it.
       was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
     actions:
-      # Turn the projector off only if it is showing Kiosk Satellite, not a film.
-      # Do that before the soundbar player takes over: the projector's CEC
-      # power-off can put the soundbar in standby, and the soundbar player's
-      # stream wakes it again.
+      # Display off means visuals off: turn the projector off. Do that before the
+      # soundbar player takes over: the projector's CEC power-off can put the
+      # soundbar in standby, and the soundbar player's stream wakes it again.
       - if:
           - condition: state
-            entity_id: sensor.living_room_projector_foreground_app
-            state: me.jxl.kiosk_satellite
+            entity_id: media_player.living_room_tv
+            state: "on"
         then:
           - action: media_player.turn_off
             target:
