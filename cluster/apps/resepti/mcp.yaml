@@ -8,6 +8,10 @@ metadata:
   namespace: resepti
   labels:
     app.kubernetes.io/part-of: resepti
+  # Restart when resepti-config or resepti-secrets change (env vars are read only at
+  # start); without this, config edits silently did nothing until a manual restart.
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:
