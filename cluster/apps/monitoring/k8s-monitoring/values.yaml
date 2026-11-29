@@ -91,6 +91,29 @@ telemetryServices:
 collectors:
   alloy-metrics:
     enabled: true
+    # Probe gw's DNS (Unbound on 192.168.1.1) every minute. gw is the LAN's DNS server
+    # and serves arsenikki.casa locally (infra/nixos localDns); nas.proxmox resolves to
+    # 192.168.1.12 both from that local zone and, before it, from public DNS.
+    # Alerts: GatewayDNSDown / GatewayDNSProbeMissing (observability/prometheusrules.yaml).
+    extraConfig: |-
+      prometheus.exporter.blackbox "gw_dns" {
+        config = "{ modules: { gw_dns: { prober: dns, timeout: 5s, dns: { query_name: nas.proxmox.arsenikki.casa, query_type: A, transport_protocol: udp, preferred_ip_protocol: ip4, ip_protocol_fallback: false, valid_rcodes: [NOERROR], validate_answer_rrs: { fail_if_none_matches_regexp: ['.*\\s192\\.168\\.1\\.12$'] } } } } }"
+        target {
+          name    = "gw"
+          address = "192.168.1.1:53"
+          module  = "gw_dns"
+        }
+      }
+
+      prometheus.scrape "gw_dns" {
+        targets         = prometheus.exporter.blackbox.gw_dns.targets
+        job_name        = "gw-dns"
+        scrape_interval = "60s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
     # Clustering is required by the cluster-metrics feature (target sharding/dedup).
     alloy:
       clustering:
