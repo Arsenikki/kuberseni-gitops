@@ -1,0 +1,101 @@
+---
+# One-tap moments for the Home dashboard. Lights set here count as manual
+# changes for Adaptive Lighting (take_over_control), so it leaves them alone
+# until they are next turned off and on.
+script:
+  house_movie:
+    alias: "Movie"
+    description: >-
+      Projector on, living room lights down to a warm glow, kitchen lights off,
+      music paused.
+    icon: mdi:movie-open
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: media_player.all_rooms
+            state: playing
+        then:
+          - action: media_player.media_pause
+            target:
+              entity_id: media_player.all_rooms
+            continue_on_error: true
+      - action: light.turn_on
+        target:
+          entity_id:
+            - light.living_room_corner_light_01
+            - light.living_room_corner_light_02
+        data:
+          brightness_pct: 8
+          color_temp_kelvin: 2200
+          transition: 4
+        continue_on_error: true
+      - action: light.turn_off
+        target:
+          entity_id: light.kitchen_all_lights
+        data:
+          transition: 4
+        continue_on_error: true
+      - if:
+          - condition: template
+            value_template: "{{ states('media_player.living_room_tv') in ['off', 'unavailable', 'unknown'] }}"
+        then:
+          - action: script.projector_turn_on
+
+  house_goodnight:
+    alias: "Goodnight"
+    description: >-
+      Music stops, the projector and desk speakers go off, every light goes off
+      except the bedroom light, which dims to a warm 10 % and turns off after
+      5 minutes.
+    icon: mdi:weather-night
+    mode: restart
+    sequence:
+      - action: media_player.media_pause
+        target:
+          entity_id: media_player.all_rooms
+        continue_on_error: true
+      - if:
+          - condition: state
+            entity_id: media_player.living_room_tv
+            state: "on"
+        then:
+          - action: media_player.turn_off
+            target:
+              entity_id: media_player.living_room_tv
+            continue_on_error: true
+      - action: switch.turn_off
+        target:
+          entity_id: switch.bedroom_speakers
+        continue_on_error: true
+      - variables:
+          # Lights that are on, except the bedroom light and the tablets' screens.
+          lights_on: >-
+            {{ states.light | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+               | map(attribute='entity_id') | reject('search', '_screen$')
+               | reject('eq', 'light.bedroom_light_01') | list }}
+      - if:
+          - condition: template
+            value_template: "{{ lights_on | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lights_on }}"
+            data:
+              transition: 5
+            continue_on_error: true
+      - action: light.turn_on
+        target:
+          entity_id: light.bedroom_light_01
+        data:
+          brightness_pct: 10
+          color_temp_kelvin: 2200
+          transition: 5
+        continue_on_error: true
+      - delay: "00:05:00"
+      - action: light.turn_off
+        target:
+          entity_id: light.bedroom_light_01
+        data:
+          transition: 30
+        continue_on_error: true
