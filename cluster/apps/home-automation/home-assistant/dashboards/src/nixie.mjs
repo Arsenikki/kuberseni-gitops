@@ -293,7 +293,7 @@ const kitchen = {
     card_mod: { style: `:host { display: block; box-sizing: border-box; padding: 8px; background: #000; min-height: 100vh; }` },
     cards: [
       { type: 'vertical-stack', cards: VIEW.left },
-      { type: 'vertical-stack', cards: [clock, musicBar, playerBig, rooms, mixerPopup()] },
+      { type: 'vertical-stack', cards: [clock, musicBar, playerBig, rooms, mixerPopup({ right: '8px', bottom: `${8 + ROOMS_H + 2}px`, width: 'calc(50vw - 12px)' })] },
     ],
   }],
 };

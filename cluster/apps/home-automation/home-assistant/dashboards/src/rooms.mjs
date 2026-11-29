@@ -65,7 +65,20 @@ export const mixer = () => [
   line('media_player.q_series_soundbar', 'Living room', 'mdi:sofa', [displayButton, roomButton('living_room')], showDisplay('off')),
   line('media_player.living_room_projector', 'Living room', 'mdi:projector', [displayButton, roomButton('living_room')], showDisplay('on')),
 ];
-export const mixerPopup = () => ({
+// anchor (tablets): { right, bottom, width } CSS lengths. The mixer then opens as
+// an overlay just above the rooms row, as wide as it, without dimming or blurring
+// the dashboard, as if the row grew upwards; a tap anywhere else closes it. It is
+// only up briefly, so it is translucent (blurred) rather than OLED black.
+// Without anchor it is Bubble's usual pop-up (a bottom sheet on phones).
+export const mixerPopup = (anchor) => ({
   type: 'custom:bubble-card', card_type: 'pop-up', hash: '#mixer', name: 'Rooms', icon: 'mdi:tune-vertical',
+  ...(anchor ? {
+    popup_mode: 'adaptive-dialog', hide_backdrop: true, bg_blur: '0', bg_opacity: '96', shadow_opacity: '0', close_by_clicking_outside: true,
+    styles: `.bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: ${anchor.right} !important;
+      top: auto !important; bottom: ${anchor.bottom} !important; width: ${anchor.width} !important; max-width: none !important;
+      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.82) !important; backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important; overflow: hidden; }
+      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }
+      .bubble-backdrop, .backdrop { display: none !important; }`,
+  } : {}),
   cards: mixer(),
 });
