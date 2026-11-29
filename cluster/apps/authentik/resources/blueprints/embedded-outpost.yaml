@@ -27,11 +27,6 @@ entries:
   - model: authentik_blueprints.metaapplyblueprint
     attrs:
       identifiers:
-        name: nodered
-      required: true
-  - model: authentik_blueprints.metaapplyblueprint
-    attrs:
-      identifiers:
         name: overseerr
       required: true
   - model: authentik_blueprints.metaapplyblueprint
@@ -74,6 +69,21 @@ entries:
       identifiers:
         name: homepage
       required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: resepti
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: chrome
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: jeeves-board
+      required: true
 
   # Configure the embedded outpost with all proxy providers
   - model: authentik_outposts.outpost
@@ -86,7 +96,6 @@ entries:
         - !Find [authentik_providers_proxy.proxyprovider, [name, "lidarr"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "longhorn"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "music-assistant"]]
-        - !Find [authentik_providers_proxy.proxyprovider, [name, "nodered"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "overseerr"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "prowlarr"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "qbittorrent"]]
@@ -96,6 +105,9 @@ entries:
         - !Find [authentik_providers_proxy.proxyprovider, [name, "tautulli"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "zigbee2mqtt"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "homepage"]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "resepti"]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "chrome"]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "jeeves-board"]]
       config:
         authentik_host: https://authentik.arsenikki.casa
         kubernetes_ingress_annotations:

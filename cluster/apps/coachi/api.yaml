@@ -31,9 +31,10 @@ spec:
             - sh
             - -c
             - "until pg_isready -h coachi-postgres -U coachi -d coachi; do echo waiting for db; sleep 2; done"
+      priorityClassName: kuberseni-low
       containers:
         - name: api
-          image: ghcr.io/arsenikki/coachi:0.1.20
+          image: ghcr.io/arsenikki/coachi:0.1.22
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/coachi", "serve"]
           env:
@@ -92,6 +93,13 @@ spec:
                 secretKeyRef:
                   name: coachi-secrets
                   key: TELEGRAM_CHAT_ID
+            # Static bearer token for the DIY Apple Health ingest (/api/health/*).
+            # Set → those endpoints activate; the iOS Shortcut posts with it.
+            - name: HEALTH_INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: coachi-secrets
+                  key: HEALTH_INGEST_TOKEN
           ports:
             - containerPort: 8080
               name: http

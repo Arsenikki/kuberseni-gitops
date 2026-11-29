@@ -33,7 +33,7 @@ A newcomer's map of the tree:
 │   └── apps/               # workload manifests, grouped by namespace
 ├── infra/                  # infrastructure layer
 │   ├── terraform/          # OpenTofu — Talos VMs on Proxmox, OPNSense, TrueNAS
-│   ├── talos/              # Talhelper-managed Talos machine config
+│   ├── talos/              # topf-managed Talos machine config
 │   ├── scripts/            # bootstrap / helper scripts
 │   └── Taskfile.yml        # go-task workflows
 ├── .github/                # CI workflows, Renovate config, CODEOWNERS, yamllint config
@@ -52,7 +52,7 @@ A newcomer's map of the tree:
 
 - **infra** directory contains the infrastructure layer:
   - **terraform** provisions the Talos VMs on Proxmox (plus OPNSense and TrueNAS Scale config) with [OpenTofu](https://opentofu.org/); the encrypted Terraform state is committed to this repo.
-  - **talos** holds the [Talhelper](https://github.com/budimanjojo/talhelper)-managed Talos machine configuration (`talconfig.yaml`, patches and secrets).
+  - **talos** holds the [topf](https://github.com/postfinance/topf)-managed Talos machine configuration (`topf.yaml`, patches in `all/`, `control-plane/`, `worker/`, `node/<host>/`, and the secrets bundle). It replaced the archived talhelper.
   - **scripts** / **Taskfile.yml** wrap the bootstrap workflow (`infra/scripts/bootstrap-cluster.sh` installs Cilium, Argo CD, External Secrets Operator and 1Password Connect onto a fresh cluster).
 - **cluster** directory contains the Kubernetes GitOps tree with following sub-dirs:
   - **bootstrap** holds the Helm values for the components installed once during cluster bootstrap (Argo CD and External Secrets Operator), before GitOps takes over.
@@ -66,11 +66,20 @@ A newcomer's map of the tree:
 Secret management is split between two layers:
 
 - **In-cluster application secrets** are delivered by the [External Secrets Operator](https://external-secrets.io/), which pulls values from a [1Password](https://1password.com/) `homelab` vault via a self-hosted 1Password Connect server (`ClusterSecretStore` named `onepassword`). Nothing sensitive for the running workloads is committed to Git.
-- **Infrastructure secrets at rest** (Talos machine secrets in `infra/talos/talsecret.yaml`, the Terraform state and `secrets.tfvars`) are encrypted with [sops](https://github.com/getsops/sops) using [age](https://github.com/FiloSottile/age) before being committed, per the rules in [.sops.yaml](.sops.yaml).
+- **Infrastructure secrets at rest** (Talos machine secrets in `infra/talos/secrets.yaml`, the Terraform state and `secrets.tfvars`) are encrypted with [sops](https://github.com/getsops/sops) using [age](https://github.com/FiloSottile/age) before being committed, per the rules in [.sops.yaml](.sops.yaml).
 
 ---
 
 ## :robot:&nbsp; Automation
 
+* **[Jeeves](https://github.com/Arsenikki/jeeves)** is a ticket-driven autonomous maintenance bot: file a GitHub issue labelled `jeeves` and it plans, codes (in an isolated git worktree), and opens a PR — low-risk changes outside `cluster/**` can auto-merge once the quality gate is green; anything touching `cluster/**` is left for human review.
+* **[Paseo](https://github.com/getpaseo/paseo)** is the in-cluster AI agent runtime Jeeves (and a few other apps) drive their coding/chat agents through — three tiers (`paseo-apps` for sandboxed MCP app agents, `paseo-jeeves` for Jeeves's full-shell coding agent, `paseo-generic` for personal/debug use), supporting Claude Code, Antigravity, and OpenCode.
 * [Renovate](https://github.com/renovatebot/renovate) helps keep workloads up-to-date by scanning the repo and opening pull requests when it detects a new container image update or a new helm chart in the upstream repository
 * [Container images](https://github.com/Arsenikki/container-images): Some self-managed container images are automatically built using Github Actions once a new version is detected in the upstream container image registry. Both AMD64 and ARM architectures supported and Trivy is used to scan and provide vulnerability reporting for the produced images. NOTE: This is no longer maintained.
+
+---
+
+## :book:&nbsp; Documentation
+
+- **[docs/homelab/](docs/homelab/)** is a lightweight overview, published as a site by the `homelab-docs` ArgoCD app.
+- The detailed operational knowledge base (cluster internals, networking, storage, GitOps conventions, applications inventory, secrets, Jeeves, Paseo, runbooks, and incident notes) lives in the private **[`Arsenikki/codex`](https://github.com/Arsenikki/codex)** repo, under `kuberseni-gitops/docs/`.

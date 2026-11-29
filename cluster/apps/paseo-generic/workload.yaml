@@ -1,0 +1,280 @@
+---
+# paseo-generic — your personal/general Paseo daemon — chat, cluster debugging, ad-hoc (the `:tools` image variant:
+# + kubectl, jq, gh, yq, 1Password CLI, dig/nc/tcpdump/htop). Reach it over the
+# tailnet / port-forward and drive ad-hoc agents to poke at the cluster. Runs
+# claude and AI-Pro antigravity (agy).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: paseo-generic
+  namespace: paseo-generic
+  labels:
+    app.kubernetes.io/part-of: paseo-homelab
+---
+# Cluster access for this agent: `edit` — it can debug AND fix (restart/delete pods,
+# exec, port-forward, scale, annotate e.g. an ExternalSecret force-sync), not just
+# look. Plus paseo-debug-read (rbac.yaml) for what `edit` can't see: nodes, ArgoCD
+# Applications, ARC, Cilium, Longhorn, CRDs, RBAC.
+# Note: `edit` includes reading/writing Secrets in every namespace, and ArgoCD
+# selfHeal reverts manual changes to managed objects — real fixes still go in git.
+# (Was `view`; a ClusterRoleBinding's roleRef is immutable, hence the new name.)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: paseo-generic-edit
+  labels:
+    app.kubernetes.io/part-of: paseo-homelab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: paseo-generic
+    namespace: paseo-generic
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: paseo-generic
+  namespace: paseo-generic
+  labels:
+    app.kubernetes.io/part-of: paseo-homelab
+spec:
+  serviceName: paseo-generic
+  replicas: 1
+  selector:
+    matchLabels:
+      app: paseo-generic
+  template:
+    metadata:
+      labels:
+        app: paseo-generic
+        app.kubernetes.io/part-of: paseo-homelab
+    spec:
+      priorityClassName: kuberseni-critical
+      serviceAccountName: paseo-generic
+      imagePullSecrets:
+        - name: ghcr-credentials
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch # skip recursive chown when PVC root already matches (fast rolls)
+      containers:
+        - name: paseo
+          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-9
+          imagePullPolicy: Always
+          env:
+            - name: PASEO_HOME
+              value: /data/paseo
+            # Opt-in agy-muzzle Paseo provider: official Antigravity ACP kernel behind
+            # agy-acp-muzzle (locked runs via --env AGY_LOCKDOWN=1, history across
+            # restarts, idle shutdown). Kernel login lives in ~/.gemini on the PVC.
+            - name: PASEO_AGY_MUZZLE
+              value: "1"
+            - name: CLAUDE_CODE_OAUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-secrets
+                  key: CLAUDE_CODE_OAUTH_TOKEN
+            # Daemon bearer auth. The paseo daemon bcrypts PASEO_PASSWORD from env
+            # (resolveAuthConfig — env wins over any persisted hash), so this alone
+            # enables auth with no image/entrypoint change. REQUIRED before exposing
+            # this full-shell + cluster-read daemon over the ingress: the Host-header
+            # allow-list below is a SEPARATE layer, not a credential. Sourced from the
+            # dedicated `paseo-generic-password` 1Password item (NOT the paseo-apps one
+            # — this tier is more privileged, so it gets its own password).
+            - name: PASEO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-secrets
+                  key: PASEO_PASSWORD
+            - name: AGY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-agy
+                  key: AGY_TOKEN
+                  optional: true
+            # Daemon Host-header allow-list: the paseo daemon 403s a TCP client whose
+            # Host isn't listed. SEPARATE from the PASEO_PASSWORD bearer auth above — a
+            # client must satisfy BOTH (allow-listed Host AND password). The ingress host
+            # must be listed so wss://paseo-generic.arsenikki.casa/ws is accepted; the
+            # in-cluster Service FQDNs are kept for consistency; the entrypoint also adds
+            # loopback + the pod hostname automatically (so port-forward still works).
+            - name: PASEO_HOSTNAMES
+              value: "paseo-generic,paseo-generic.paseo-generic,paseo-generic.paseo-generic.svc.cluster.local,paseo-generic.arsenikki.casa"
+            # Image-baked Claude Code skills the entrypoint seeds into $CLAUDE_CONFIG_DIR
+            # (comma-separated; paseo-homelab skills/). jeeves-handover files a PoC session
+            # as a Jeeves board card via the in-cluster board Service. Generic-only.
+            - name: PASEO_SEED_SKILLS
+              value: "jeeves-handover"
+            # Public (authentik-SSO-fronted) board root for the card link file-card.sh
+            # prints; its API calls still go to the in-cluster board Service.
+            - name: JEEVES_BOARD_PUBLIC_URL
+              value: "https://jeeves.arsenikki.casa"
+            # Plugin host on (config.json is merged, so installed plugins persist). The jeeves
+            # plugin (Arsenikki/paseo-jeeves-plugin) reads cards from the in-cluster board API.
+            - name: PASEO_PLUGINS_ENABLED
+              value: "1"
+            - name: JEEVES_BOARD_URL
+              value: "http://jeeves-board.jeeves-board.svc.cluster.local:8099"
+            # GitHub CLI auth token for gh CLI operations
+            - name: GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-secrets
+                  key: GH_TOKEN
+                  optional: true
+            # Read-only ghcr.io access (verify image tags exist; see secrets.yaml)
+            - name: GHCR_READ_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-secrets
+                  key: GHCR_READ_TOKEN
+                  optional: true
+            # Configure git to use gh as credential helper for cloning / submodules
+            - name: GIT_CONFIG_COUNT
+              value: "1"
+            - name: GIT_CONFIG_KEY_0
+              value: "credential.https://github.com.helper"
+            - name: GIT_CONFIG_VALUE_0
+              value: "!gh auth git-credential"
+            # Global mise tools (adb), installed by the entrypoint on start. See config.yaml.
+            - name: MISE_GLOBAL_CONFIG_FILE
+              value: /etc/paseo-mise/config.toml
+            # sops age key for kuberseni-gitops `task terraform:*` (see secrets.yaml).
+            - name: SOPS_AGE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: paseo-sops-age
+                  key: SOPS_AGE_KEY
+                  optional: true
+          ports:
+            - containerPort: 6767
+              name: paseo
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: 6767
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # Same as paseo-apps/paseo-jeeves: restart a daemon that stops accepting connections
+          # (a crashed worker the supervisor fails to respawn) instead of leaving it NotReady.
+          # A first start after an upgrade (config migration, plugin builds) or on a slow
+          # node can take minutes; give it up to 5 min before liveness can kill it.
+          startupProbe:
+            tcpSocket:
+              port: 6767
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket:
+              port: 6767
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              # 14d to 2026-11-26: p95 95m, p99 242m, max 2 cores (bursts use the limit).
+              # Was "1", which reserved a whole core and stopped worker drains fitting.
+              cpu: 300m
+              # Peak working set 3Gi (the limit) over 14d; was 1Gi, which let the
+              # scheduler pack it onto a node without the memory it really uses.
+              memory: 2Gi
+            # 1536Mi OOMKilled the daemon (2026-10-29: 2 claude sessions + agy + go build hit
+            # ~1.5Gi). 3Gi OOMKilled it 4 times on 2026-11-24..27: each agy-muzzle agent is
+            # ~600MB (kernel + harness) for 3 min after its last turn, each running claude
+            # ~300MB, the daemon ~500MB, and after a restart every agy agent is restored
+            # at once (4 kernels = 2.3GB within a minute of start).
+            limits:
+              cpu: "2"
+              memory: 6Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data/paseo
+            - name: workspaces
+              mountPath: /workspaces
+            - name: mise-config
+              mountPath: /etc/paseo-mise
+              readOnly: true
+            # 1Password service-account token as a file (see secrets.yaml paseo-op).
+            - name: op-token
+              mountPath: /var/run/secrets/1password
+              readOnly: true
+            # Scoped Proxmox API token as a file (see secrets.yaml paseo-proxmox).
+            - name: proxmox-token
+              mountPath: /var/run/secrets/proxmox
+              readOnly: true
+            # SSH key for the Proxmox nodes as files (see secrets.yaml paseo-ssh).
+            - name: ssh-key
+              mountPath: /var/run/secrets/ssh
+              readOnly: true
+      volumes:
+        - name: workspaces
+          persistentVolumeClaim:
+            claimName: paseo-generic-workspaces
+        - name: mise-config
+          configMap:
+            name: paseo-generic-mise
+        - name: op-token
+          secret:
+            secretName: paseo-op
+            optional: true # the pod starts before the 1Password item exists; the file appears once ESO syncs it
+            defaultMode: 288 # 0440: owner root, group = fsGroup 1000 (the agent user)
+        - name: proxmox-token
+          secret:
+            secretName: paseo-proxmox
+            optional: true # the pod starts before the 1Password item exists; the file appears once ESO syncs it
+            defaultMode: 288 # 0440: owner root, group = fsGroup 1000 (the agent user)
+        - name: ssh-key
+          secret:
+            secretName: paseo-ssh
+            optional: true # the pod starts before the 1Password item exists; the file appears once ESO syncs it
+            defaultMode: 288 # 0440: owner root, group = fsGroup 1000 (the agent user)
+  # /data/paseo holds CLAUDE_CONFIG_DIR (session transcripts), GOPATH + GOCACHE,
+  # MISE_DATA_DIR, antigravity state/logs and the local-speech models (~1G), so it
+  # filled 5Gi (ENOSPC, 2026-11-21). volumeClaimTemplates are immutable: to resize,
+  # patch the live PVC (Longhorn expands online), then change this and
+  # `kubectl delete sts paseo-generic -n paseo-generic --cascade=orphan` so ArgoCD
+  # can recreate the StatefulSet (the pod keeps running).
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 15Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paseo-generic-workspaces
+  namespace: paseo-generic
+  labels:
+    app.kubernetes.io/part-of: paseo-homelab
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paseo-generic
+  namespace: paseo-generic
+  labels:
+    app.kubernetes.io/part-of: paseo-homelab
+spec:
+  type: ClusterIP
+  selector:
+    app: paseo-generic
+  ports:
+    - name: paseo
+      port: 6767
+      targetPort: 6767

@@ -51,11 +51,25 @@ spec:
             - port: "4318"   # OTLP HTTP
               protocol: TCP
 
+    # Self-metrics scrape (serviceMonitor in values.yaml) by the k8s-monitoring
+    # alloy-metrics collector. Without this, up{job="alloy-jeeves"} has been 0
+    # since #721 made this policy enforce, and the alloy-jeeves alerts were blind.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy-metrics
+      toPorts:
+        - ports:
+            - port: "12345"  # http-metrics
+              protocol: TCP
+
   # ======================================================================
   # EGRESS  (default-deny; DNS + the three telemetry backends only)
   # ======================================================================
   egress:
     # 1) DNS to CoreDNS / kube-dns in kube-system.
+    #    L4 ONLY: no Cilium L7 proxy on this cluster, so an L7 `rules: dns:` block
+    #    makes the WHOLE policy Invalid + UNENFORCED (it silently was for ~84d).
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -66,9 +80,6 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-          rules:
-            dns:
-              - matchPattern: "*"
 
     # 2) Tempo (traces, OTLP gRPC) — same monitoring namespace.
     - toEndpoints:

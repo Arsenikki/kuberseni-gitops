@@ -2,19 +2,11 @@
 controllers:
   main:
     type: deployment
-    pod:
-      nodeSelector:
-        kubernetes.io/hostname: "control-plane-01"
-      tolerations:
-        - key: CriticalAddonsOnly
-          operator: "Exists"
-        - key: node-role.kubernetes.io/control-plane
-          operator: "Exists"
     containers:
       main:
         image:
           repository: ghcr.io/koenkk/zigbee2mqtt
-          tag: 2.12.0
+          tag: 2.14.3
           pullPolicy: IfNotPresent
         env:
           TZ: Europe/London
@@ -23,12 +15,17 @@ controllers:
           ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_DISCOVERY_TOPIC: homeassistant
           ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_STATUS_TOPIC: homeassistant/status
           ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN: ISO_8601
-          ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_LEVEL: debug
+          ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_LEVEL: info
           ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_OUTPUT: '["console"]'
+          # Timeouts alone don't enable availability in z2m 2.x.
+          ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED: "true"
           ZIGBEE2MQTT_CONFIG_AVAILABILITY_ACTIVE_TIMEOUT: 60
           ZIGBEE2MQTT_CONFIG_AVAILABILITY_PASSIVE_TIMEOUT: 2000
-          ZIGBEE2MQTT_CONFIG_DEVICE_OPTIONS_LEGACY: "false"
-          ZIGBEE2MQTT_CONFIG_DEVICE_OPTIONS_RETAIN: "true"
+          # device_options has no sub-properties in the z2m schema, so per-key env
+          # vars (..._DEVICE_OPTIONS_RETAIN) are silently ignored: set the whole
+          # object as JSON. Must stay valid JSON or z2m won't start. Env values are
+          # persisted to configuration.yaml, so revert with '{"retain":false}'.
+          ZIGBEE2MQTT_CONFIG_DEVICE_OPTIONS: '{"retain":true}'
           ZIGBEE2MQTT_CONFIG_MQTT_INCLUDE_DEVICE_INFORMATION: "true"
           ZIGBEE2MQTT_CONFIG_MQTT_KEEPALIVE: 60
           ZIGBEE2MQTT_CONFIG_MQTT_REJECT_UNAUTHORIZED: "true"
@@ -46,16 +43,15 @@ controllers:
               secretKeyRef:
                 name: mosquitto-credentials
                 key: ZIGBEE2MQTT_PASSWORD
+          ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: ember
           ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE: 115200
-          ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/serial/by-id/usb-ITEAD_SONOFF_Zigbee_3.0_USB_Dongle_Plus_V2_20231219170448-if00
+          ZIGBEE2MQTT_CONFIG_SERIAL_PORT: tcp://zigbee-serial-proxy.home-automation.svc.cluster.local:8888
         resources:
           requests:
             cpu: 10m
             memory: 100Mi
           limits:
             memory: 500Mi
-        securityContext:
-          privileged: true
 
 service:
   main:
@@ -89,17 +85,7 @@ persistence:
     existingClaim: zigbee2mqtt
     globalMounts:
       - path: /config
-  usb:
-    enabled: true
-    type: hostPath
-    # Mount the PARENT by-id directory, NOT the single symlink file. If the single
-    # symlink is bound directly and the dongle briefly re-enumerates (e.g. USB drop),
-    # the container runtime fabricates an empty directory at that missing source path;
-    # that directory then shadows udev, permanently breaking the mount and crash-looping
-    # z2m with "Is a directory, cannot open ...-if00" — a reboot being the only recovery.
-    # Binding the parent dir avoids this: the dir persists as long as any serial device
-    # exists, and the by-id symlink (see ZIGBEE2MQTT_CONFIG_SERIAL_PORT) resolves live.
-    hostPath: /dev/serial/by-id
-    hostPathType: Directory
-    globalMounts:
-      - path: /dev/serial/by-id
+
+# Tier: see cluster/apps/priority-classes/priority-classes.yaml
+defaultPodOptions:
+  priorityClassName: kuberseni-critical
