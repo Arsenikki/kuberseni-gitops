@@ -90,7 +90,7 @@ spec:
         # claude-code + the baked Go toolchain + procps/lbzip2; the jeeves binary is injected above and
         # git auth is wired via the generic $GIT_CREDENTIAL_HELPER entrypoint hook.
         - name: paseo
-          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-9
+          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-10
           imagePullPolicy: Always
           ports:
             - { containerPort: 6767, name: daemon }
@@ -104,6 +104,13 @@ spec:
             # restarts, idle shutdown). One-time kernel login: agy-acp-muzzle --login.
             - name: PASEO_AGY_MUZZLE
               value: "1"
+            # Disable built-in tools that are unsafe or noisy over ACP:
+            # - run_workflow (muzzle default): prevents workspace SKILL.md pollution
+            # - invoke_subagent: avoids premature end_turn / idle-stop mid-subagent;
+            #   use Paseo subagents when fan-out is needed.
+            # (paseo-generic keeps defaults since it is used manually.)
+            - name: AGY_ACP_MUZZLE_DISABLED_TOOLS
+              value: run_workflow,invoke_subagent
             # Host-header allowlist: the agent-runner (prod + dev, cross-namespace)
             # dials this Service's FQDN, so those names must be allow-listed. The
             # entrypoint always adds loopback + the pod hostname.
@@ -114,6 +121,9 @@ spec:
             # agents, full shell) off other namespaces, and the board API is unauthenticated
             # in-cluster. The jeeves plugin here gives PR pills; card state lives on the board.
             - name: PASEO_PLUGINS_ENABLED
+              value: "1"
+            # Clean up any repo-local .worktrees/* created by agents when archived.
+            - name: PASEO_WORKTREE_CLEANUP
               value: "1"
             # git auth goes through the token-broker sidecar over a unix socket —
             # `jeeves git-credential` fetches short-lived App tokens from it. The App
@@ -191,7 +201,8 @@ spec:
           # CPU throttled 43-58% at 2 cores. Request what it really uses; limit leaves room for
           # prod (3+2+2 agents) + dev (1+1+1) running at once.
           resources:
-            requests: { cpu: 500m, memory: 2Gi }
+            # cpu: 14d p99 402m (2026-11-26); memory peak 1.9Gi
+            requests: { cpu: 400m, memory: 2Gi }
             limits: { cpu: "4", memory: 8Gi }
         # Token broker (#68): holds the GitHub App private key and mints short-lived
         # installation tokens on a unix socket, so the durable key lives ONLY here.

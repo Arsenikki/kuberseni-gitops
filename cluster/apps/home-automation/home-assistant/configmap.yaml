@@ -17,6 +17,63 @@ data:
     # Loads default set of integrations. Do not remove.
     default_config:
 
+    # Themes (themes/*.yaml → ConfigMap home-assistant-themes), reloaded live by
+    # the packages-reload sidecar.
+    frontend:
+      themes: !include_dir_merge_named themes
+
+    # Dashboards generated from dashboards/src (node dashboards/generate.mjs),
+    # shipped as the home-assistant-dashboards ConfigMap. YAML mode: not editable in
+    # the UI, git is the source. HA re-reads a file when it changes and the sidecar
+    # tells open screens to refresh. Home, Media, Climate & Energy and Homelab
+    # (admins only) are in the sidebar; the device dashboards (tablets,
+    # projector) are hidden from it.
+    lovelace:
+      dashboards:
+        dashboard-home:
+          mode: yaml
+          filename: dashboards/dashboard-home.json
+          title: Home
+          icon: mdi:home
+          show_in_sidebar: true
+        dashboard-media:
+          mode: yaml
+          filename: dashboards/dashboard-media.json
+          title: Media
+          icon: mdi:play-box-multiple
+          show_in_sidebar: true
+        dashboard-climate:
+          mode: yaml
+          filename: dashboards/dashboard-climate.json
+          title: Climate & Energy
+          icon: mdi:home-thermometer
+          show_in_sidebar: true
+        dashboard-homelab:
+          mode: yaml
+          filename: dashboards/dashboard-homelab.json
+          title: Homelab
+          icon: mdi:server-network
+          show_in_sidebar: true
+          require_admin: true
+        kitchen-tablet:
+          mode: yaml
+          filename: dashboards/kitchen-tablet.json
+          title: Kitchen
+          icon: mdi:silverware-fork-knife
+          show_in_sidebar: false
+        bedroom-tablet:
+          mode: yaml
+          filename: dashboards/bedroom-tablet.json
+          title: Bedroom
+          icon: mdi:bed
+          show_in_sidebar: false
+        living-room-projector:
+          mode: yaml
+          filename: dashboards/living-room-projector.json
+          title: Projector
+          icon: mdi:projector
+          show_in_sidebar: false
+
     # Enable rest api for Temporal.io usage
     api:
 
@@ -209,14 +266,18 @@ data:
             json_attributes:
               - items
 
-    # Living-room gaming remote control (Bazzite Moonlight launcher + Sunshine probe).
+    # Living-room gaming remote control (Bazzite launcher + Punktfunk/Apollo host probes).
     rest_command:
       bazzite_gaming_status:
         url: "http://192.168.1.51:8765/status"
         method: GET
         timeout: 5
+      bazzite_gaming_host_ready:
+        url: "http://192.168.1.51:8765/host-ready"
+        method: GET
+        timeout: 8
       bazzite_gaming_start:
-        # Optional data: profile (auto|1080p|4k_hdr), app, restart. No data keeps the old defaults.
+        # Optional data: profile (auto|1080p|4k_hdr|pyrowave), app, restart. No data keeps the old defaults.
         url: "http://192.168.1.51:8765/start?profile={{ profile | default('auto') | urlencode }}&app={{ app | default('Steam Big Picture') | urlencode }}&restart={{ 'true' if (restart | default(false) | string | lower) in ['true', '1', 'yes', 'on'] else 'false' }}"
         method: POST
         timeout: 15
@@ -263,12 +324,28 @@ data:
         rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
         tok = rpc("createAccessToken")["result"]["AccessToken"];
         rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "HDMI_IN1"})'
+      soundbar_input_hdmi2: >-
+        python3 -c 'import urllib.request, ssl, json;
+        ctx = ssl._create_unverified_context();
+        rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
+        tok = rpc("createAccessToken")["result"]["AccessToken"];
+        rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "HDMI_IN2"})'
       soundbar_input_arc: >-
         python3 -c 'import urllib.request, ssl, json;
         ctx = ssl._create_unverified_context();
         rpc = lambda m, p=None: json.loads(urllib.request.urlopen(urllib.request.Request("https://192.168.1.152:1516/", data=json.dumps({"jsonrpc": "2.0", "method": m, "id": 1, **({"params": p} if p is not None else {})}, separators=(",", ":")).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"}), context=ctx, timeout=5).read());
         tok = rpc("createAccessToken")["result"]["AccessToken"];
         rpc("inputSelectControl", {"AccessToken": tok, "inputSource": "ARC"})'
+      # Keep Formovie tvQuickActions Gaming menu item labels/icons in sync with the active stream profile.
+      tvqa_sync_gaming_menu: >-
+        python3 -c 'import json, urllib.request;
+        u = "http://192.168.1.151:7878/api/menus/b16844dd-bd3d-437f-82b2-2377d5f215ff";
+        p = {{ (profile | default("auto")) | tojson }};
+        m = json.loads(urllib.request.urlopen(u, timeout=3).read());
+        s = {"74d4cb31-f0ad-4f84-9b18-0f5f6747f099": ("1080p SDR", p == "1080p"), "24a5f964-5e62-46ae-9795-6b3b94e57b40": ("4K HEVC", p in ("4k_hdr", "auto")), "bb120815-8e31-4580-9bf8-e1a58bd55564": ("4K PyroWave", p == "pyrowave")};
+        before = json.dumps(m, sort_keys=True);
+        [a.update({"f": ("\u2713 " if active else "") + label, "g": "gmd_check_circle" if active else ""}) for a in m.get("actions", {}).values() if a.get("b") in s for label, active in [s[a["b"]]]];
+        json.dumps(m, sort_keys=True) != before and urllib.request.urlopen(urllib.request.Request(u, data=json.dumps(m).encode(), headers={"Content-Type": "application/json"}, method="PUT"), timeout=3)'
 
     # Import other configs
     adaptive_lighting: !include adaptive_lighting_config.yaml
@@ -277,7 +354,8 @@ data:
     scene: !include scenes.yaml
 
   # One Adaptive Lighting switch per zone. Brightness/colour ranges below are the
-  # "medium" level; packages/adaptive_lighting.yaml re-applies the selected
+  # "medium" level (bathroom: maximum brightness, 4000K); packages/adaptive_lighting.yaml
+  # re-applies the selected
   # input_select.adaptive_lighting_level (and the cozy sleep settings) to every
   # zone with adaptive_lighting.change_switch_settings. Sleep mode is "cozy":
   # bedroom and bathroom from 21:00 to 06:00. pause_changed: a brightness bump
@@ -297,7 +375,7 @@ data:
       initial_transition: 1
       interval: 90
       min_brightness: 5
-      max_brightness: 40
+      max_brightness: 60
       min_color_temp: 2500
       max_color_temp: 4000
       sleep_brightness: 15
@@ -315,7 +393,7 @@ data:
       initial_transition: 1
       interval: 90
       min_brightness: 5
-      max_brightness: 40
+      max_brightness: 60
       min_color_temp: 2500
       max_color_temp: 4000
       sleep_brightness: 15
@@ -333,8 +411,8 @@ data:
       transition: 45
       initial_transition: 1
       interval: 90
-      min_brightness: 5
-      max_brightness: 40
+      min_brightness: 20
+      max_brightness: 100
       min_color_temp: 2500
       max_color_temp: 4000
       sleep_brightness: 15
