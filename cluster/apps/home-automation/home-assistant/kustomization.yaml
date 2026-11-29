@@ -18,6 +18,7 @@ configMapGenerator:
       - packages/bedroom_tap_dial.yaml
       - packages/bedroom_tts.yaml
       - packages/gaming.yaml
+      - packages/house_moments.yaml
       - packages/kitchen_panel.yaml
       - packages/light_webhooks.yaml
       - packages/lights_common.yaml
