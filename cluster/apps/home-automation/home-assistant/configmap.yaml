@@ -22,12 +22,19 @@ data:
     frontend:
       themes: !include_dir_merge_named themes
 
-    # Device dashboards generated from dashboards/src (node dashboards/generate.mjs),
+    # Dashboards generated from dashboards/src (node dashboards/generate.mjs),
     # shipped as the home-assistant-dashboards ConfigMap. YAML mode: not editable in
     # the UI, git is the source. HA re-reads a file when it changes and the sidecar
-    # tells open screens to refresh.
+    # tells open screens to refresh. Home is the main one; the others are device
+    # dashboards (tablets, projector), hidden from the sidebar.
     lovelace:
       dashboards:
+        dashboard-home:
+          mode: yaml
+          filename: dashboards/dashboard-home.json
+          title: Home
+          icon: mdi:home
+          show_in_sidebar: true
         kitchen-tablet:
           mode: yaml
           filename: dashboards/kitchen-tablet.json
