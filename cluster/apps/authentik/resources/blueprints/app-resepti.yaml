@@ -17,7 +17,9 @@ entries:
       mode: forward_single
       internal_host: http://resepti-api.resepti.svc.cluster.local:80
       external_host: https://resepti.arsenikki.casa
-      access_token_validity: hours=1
+      # Matches the 4-week login session (login-sessions-passkeys.yaml), so the PWA
+      # doesn't bounce through Authentik every hour.
+      access_token_validity: weeks=4
 
   - id: application
     model: authentik_core.application

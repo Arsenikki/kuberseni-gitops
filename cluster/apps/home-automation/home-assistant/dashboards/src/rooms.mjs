@@ -1,20 +1,23 @@
 // Shared "rooms" row for the tablet dashboards: toggles which rooms the All Rooms
 // group plays in (packages/music_rooms.yaml), plus a Display button while the
 // living room is on (living room on the projector instead of the soundbar).
-// theme: { on: {bg, fg, border}, off: {bg, fg, border}, font, height, radius, size }
+// theme: { on: {bg, fg, border}, off: {bg, fg, border}, font, height, radius, size, icons (default true) }
 export const ROOMS_PLAYER = 'media_player.all_rooms';
 
 export const roomsRow = (theme) => {
   const chip = (entity, name, icon, extra = {}) => ({
-    type: 'custom:button-card', entity, name, icon, show_icon: true, show_state: false, layout: 'icon_name',
+    type: 'custom:button-card', entity, name, icon, show_icon: theme.icons !== false, show_state: false, layout: 'icon_name',
     tap_action: { action: 'toggle' }, hold_action: { action: 'none' },
     ...extra,
     styles: {
       card: [{ height: `${theme.height}px` }, { padding: '0 10px' }, { 'border-radius': `${theme.radius}px` }, { 'box-shadow': 'none' },
         { background: theme.off.bg }, { color: theme.off.fg }, { border: `1px solid ${theme.off.border}` }],
       name: [{ 'font-family': theme.font }, { 'font-size': theme.size }, { 'letter-spacing': '0.04em' }],
-      icon: [{ width: '24px' }, { color: theme.off.fg }],
-      grid: [{ 'justify-content': 'center' }, { 'column-gap': '10px' }],
+      icon: [{ width: '24px' }, { height: '24px' }, { color: theme.off.fg }],
+      img_cell: [{ width: '24px' }, { height: '24px' }],
+      grid: theme.icons === false
+        ? [{ 'grid-template-areas': '"n"' }, { 'grid-template-columns': '1fr' }]
+        : [{ 'grid-template-areas': '"i n"' }, { 'grid-template-columns': 'min-content min-content' }, { 'justify-content': 'center' }, { 'column-gap': '12px' }],
     },
     state: [{
       value: 'on',

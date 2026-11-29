@@ -37,6 +37,7 @@ configMapGenerator:
       - blueprints/app-whoami.yaml
       - blueprints/app-zigbee2mqtt.yaml
       - blueprints/embedded-outpost.yaml
+      - blueprints/login-sessions-passkeys.yaml
       - blueprints/source-github.yaml
 
 generatorOptions:
