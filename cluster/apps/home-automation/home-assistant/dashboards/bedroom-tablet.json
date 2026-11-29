@@ -1091,6 +1091,13 @@
                   "hash": "#mixer",
                   "name": "Rooms",
                   "icon": "mdi:tune-vertical",
+                  "popup_mode": "adaptive-dialog",
+                  "hide_backdrop": true,
+                  "bg_blur": "0",
+                  "bg_opacity": "96",
+                  "shadow_opacity": "0",
+                  "close_by_clicking_outside": true,
+                  "styles": ".bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: 8px !important;\n      top: auto !important; bottom: 72px !important; width: calc(50vw - 12px) !important; max-width: none !important;\n      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(5, 3, 1, 0.97) !important; overflow: hidden; }\n      .bubble-pop-up-background { background: rgba(5, 3, 1, 0.97) !important; opacity: 1 !important; backdrop-filter: none !important; }\n      .bubble-backdrop, .backdrop { display: none !important; }",
                   "cards": [
                     {
                       "type": "custom:bubble-card",
