@@ -5,6 +5,13 @@
 
 master:
   replicas: 1
+  # 200 (chart default 1000): with `maxVolumes: 0` the volume server's slot count is
+  # disk / volumeSizeLimit → 20Gi/1000MB = 19 slots, and each collection (= bucket)
+  # grows 7 volumes at a time. With 3 collections holding 19/19 slots (only ~2.2 GiB
+  # of real data), any other bucket failed to grow ("Not enough data nodes found!"):
+  # mimir-ruler writes 504'd and the ruler crashlooped, so no alerts fired.
+  # 200MB → ~100 slots. Files are chunked, so smaller volumes cost nothing.
+  volumeSizeLimitMB: 200
   data:
     type: "persistentVolumeClaim"
     size: "2Gi"
@@ -15,11 +22,22 @@ master:
 volume:
   replicas: 1
   dataDirs:
+    # 20Gi (was 80Gi): the store holds only ~1.5 GiB of live data (mimir/loki/tempo
+    # S3 chunks under 7d retention). 80Gi was wildly over-provisioned — it let the
+    # volume quietly bloat and, because Longhorn schedules replicas by SPEC size, it
+    # could not fit a 2nd replica on worker-02 (stuck degraded). 20Gi is ~10x live
+    # usage and lets the volume become redundant. NOTE: shrinking a Longhorn PVC is
+    # not supported in place — requires deleting the StatefulSet + PVC to recreate.
     - name: data1
       type: "persistentVolumeClaim"
       storageClass: "longhorn"
-      size: "50Gi"
-      maxVolumes: 0
+      size: "20Gi"
+      # 300 explicit (was 0 = auto = disk/volumeSizeLimit ≈ 99). 2026-11-21: all 99 slots
+      # were allocated (each collection pre-grows 7 volumes, several near-empty) while
+      # only 3.7 of 19.5 GiB was used, so new volumes could not grow and mimir-ruler
+      # crashlooped again on failed rule-object reads. Slots are only a count; actual
+      # disk use is still bounded by the 20Gi PVC.
+      maxVolumes: 300
   idx:
     type: "persistentVolumeClaim"
     size: "5Gi"
@@ -48,9 +66,11 @@ s3:
   # JSON identity config templated from 1Password by ESO (see externalsecrets.yaml).
   existingConfigSecret: "seaweedfs-s3-config"
   # Declaratively pre-create the buckets. Mimir requires SEPARATE buckets for
-  # blocks / ruler / alertmanager; Loki shares one bucket (chunks + ruler).
+  # blocks / ruler / alertmanager; Loki shares one bucket (chunks + ruler);
+  # Tempo stores trace blocks in its own bucket.
   createBuckets:
     - name: mimir-blocks
     - name: mimir-ruler
     - name: mimir-alertmanager
     - name: loki-data
+    - name: tempo-data

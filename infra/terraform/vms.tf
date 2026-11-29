@@ -16,11 +16,34 @@ locals {
   worker_vms = {
     # extra_disk_size: additional disk for Longhorn storage (0 = use main disk only)
     # gpu_mapping: PCI hardware mapping name for iGPU passthrough (null = no GPU)
-    worker-01 = { proxmox_node = "minipc", network_bridge = "vmbr0", vm_id = 2001, cores = 10, memory = 20480, disk_size = 50, extra_disk_size = 500, ip = "192.168.1.44", mac = "BC:24:11:0F:1D:1D", machine_type = "q35", gpu_mapping = "minipc-igpu" }
-    # worker-02: 100GB Longhorn data disk on local-lvm (NAS has 106GB free).
-    # 16 GiB (was 24): nas is only 32 GiB and also hosts TrueNAS(16) + cp-03(6); the
-    # 24 GiB alloc drove host OOM-kills of this VM, which only ever used ~11.5 GiB.
-    worker-02 = { proxmox_node = "nas",    network_bridge = "vmbr0", vm_id = 2002, cores = 3,  memory = 16384, disk_size = 50, extra_disk_size = 100, ip = "192.168.1.45", mac = "BC:24:11:EE:72:F2", machine_type = "q35", gpu_mapping = null }
+    # cores=14: minipc is a 16-thread host running only ~20% busy; worker-01 (14) +
+    # control-plane-02 (2) + paseo-homelab (6) overcommits vCPU, but real CPU use is
+    # low and this gives k8s enough allocatable CPU to end the scheduling pressure.
+    # RAM stays at 20 GiB — minipc memory is ~full, so cores (not RAM) are the lever.
+    # disk_size=80 (was 50): /var hit DiskPressure 2026-11-10 — ~40G of unpacked images,
+    # all in use by running pods, so kubelet image GC can't free any. Talos EPHEMERAL
+    # has grow=true, so /var expands into the resized disk.
+    worker-01 = { proxmox_node = "minipc", network_bridge = "vmbr0", vm_id = 2001, cores = 14, memory = 20480, disk_size = 80, extra_disk_size = 500, ip = "192.168.1.44", mac = "BC:24:11:0F:1D:1D", machine_type = "q35", gpu_mapping = "minipc-igpu" }
+    # worker-02: 130GB Longhorn data disk on local-lvm (grown live from 100; Proxmox
+    # can't shrink, so the code must never go below the live size). local-lvm is a
+    # thin pool (~87% full 2026-11-20) — don't grow this further until the nas boot
+    # NVMe is replaced with a bigger one.
+    # cores=8 (was 3): nas moved 2026-11-20 from a 4-core Celeron N5105 to a Ryzen 7
+    # 5800U (8C/16T). nas now runs TrueNAS 4 + cp-03 2 + worker-02 8 = 14 vCPU on 16
+    # threads, so worker-02 can carry a real share of pods instead of worker-01 alone.
+    # 14 GiB RAM unchanged: nas has 32 GiB (TrueNAS 8 + cp-03 6 + worker-02 14 = 28)
+    # and runs ~1 GiB free — RAM, not CPU, is the limit until a 2x32 GiB upgrade.
+    worker-02 = { proxmox_node = "nas",    network_bridge = "vmbr0", vm_id = 2002, cores = 8,  memory = 14336, disk_size = 50, extra_disk_size = 130, ip = "192.168.1.45", mac = "BC:24:11:EE:72:F2", machine_type = "q35", gpu_mapping = null }
+  }
+
+  # Proxmox cpuunits = relative CPU weight between VMs on the same host (PVE default
+  # 100 on cgroup v2). On the old 4-core N5105 nas, cp-03 (etcd) had 200 and
+  # worker-02 150 so they won CPU contention over TrueNAS (50). The 5800U nas has
+  # spare threads (14 vCPU on 16), so all are back at the default 100. Explicit
+  # (not removed) so an apply resets the live 200/150 instead of leaving them.
+  cpu_units = {
+    control-plane-03 = 100
+    worker-02        = 100
   }
 
   all_vms       = merge(local.controlplane_vms, local.worker_vms)
@@ -41,7 +64,7 @@ resource "proxmox_virtual_environment_hardware_mapping_usb" "zigbee_dongle" {
 }
 
 # PCI resource mapping for worker-01's Intel Iris Xe iGPU (full passthrough).
-# Same setup as the old k3s cluster: host runs with nomodeset, VM owns the GPU.
+# Host runs with nomodeset, VM owns the GPU.
 resource "proxmox_virtual_environment_hardware_mapping_pci" "minipc_igpu" {
   name    = "minipc-igpu"
   comment = "Intel Raptor Lake-P Iris Xe (minipc) for worker-01 / Plex transcoding"
@@ -99,6 +122,7 @@ resource "proxmox_virtual_environment_vm" "controlplane" {
   cpu {
     cores = each.value.cores
     type  = "host"
+    units = lookup(local.cpu_units, each.key, null)
   }
 
   memory {
@@ -168,6 +192,7 @@ resource "proxmox_virtual_environment_vm" "worker" {
   cpu {
     cores = each.value.cores
     type  = "host"
+    units = lookup(local.cpu_units, each.key, null)
   }
 
   memory {

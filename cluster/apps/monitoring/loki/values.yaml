@@ -28,13 +28,34 @@ loki:
       region: us-east-1
       s3ForcePathStyle: true
       insecure: true
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
   limits_config:
-    retention_period: 744h # 31d
+    retention_period: 168h # 7d
     volume_enabled: true
+    # OTLP ingestion (used by the alloy-jeeves gateway for Jeeves logs): pin ONLY
+    # low-cardinality resource attributes as index labels; ignore_defaults=true
+    # means every other OTLP resource/scope/log attribute (e.g. Jeeves' per-run
+    # ids) falls through to Loki STRUCTURED METADATA instead of becoming a
+    # high-cardinality label. schema v13 already has allow_structured_metadata on.
+    otlp_config:
+      resource_attributes:
+        ignore_defaults: true
+        attributes_config:
+          - action: index_label
+            attributes:
+              - service.name
+              - service.namespace
 
 # S3 creds — global.extraEnvFrom doesn't reach singleBinary; must set here directly.
 singleBinary:
   replicas: 1
+  # Was unset (BestEffort): 611Mi peak working set, 25m p95 CPU over 14d (2026-11-26).
+  resources:
+    requests:
+      cpu: 50m
+      memory: 640Mi
   extraEnvFrom:
     - secretRef:
         name: seaweedfs-s3

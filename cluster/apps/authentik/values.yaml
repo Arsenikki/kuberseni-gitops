@@ -1,5 +1,10 @@
 ---
 global:
+  # Give Authentik high scheduling priority so it is placed first and can
+  # preempt non-essential pods under node pressure. In the 2026-08-31 power-cut
+  # incident Authentik (BestEffort, no requests) got starved off a wedged node
+  # and every SSO-protected app 500'd. Propagates to server + worker.
+  priorityClassName: kuberseni-critical
   # Non-secret PostgreSQL connection params must be set explicitly when using existingSecret
   # (chart skips auto-configuring them in that mode)
   env:
@@ -23,6 +28,24 @@ blueprints:
     - authentik-blueprints
 
 server:
+  # Requests move the server from BestEffort to Burstable QoS so the scheduler
+  # accounts for it and it is not the first pod starved/evicted under pressure.
+  resources:
+    requests:
+      cpu: 150m
+      memory: 768Mi # 698Mi peak over 14d (2026-11-26); was 512Mi
+  # /-/health/live/ runs the DB-touching tenant/brand middleware, so slow Postgres
+  # made it exceed the chart's 3s x3 budget and get killed while alive; every
+  # restart re-runs the proxy_set_defaults provider sweep, feeding the loop.
+  livenessProbe:
+    timeoutSeconds: 10
+    failureThreshold: 6
+  # /-/health/ready/ opens a fresh DB connection (SCRAM auth) each time and holds
+  # a gunicorn worker's sync thread meanwhile (seen up to 21s), blocking liveness
+  # requests routed to the same worker -- so probe it less often.
+  readinessProbe:
+    timeoutSeconds: 5
+    periodSeconds: 30
   ingress:
     enabled: true
     hosts:
@@ -36,6 +59,11 @@ server:
           - authentik.arsenikki.casa
 
 worker:
+  # Burstable QoS + accounted requests (see server.resources rationale).
+  resources:
+    requests:
+      cpu: 150m
+      memory: 512Mi
   podAnnotations:
     configmap.reloader.stakater.com/reload: "authentik-blueprints"
 
@@ -46,6 +74,24 @@ postgresql:
     secretKeys:
       adminPasswordKey: AUTHENTIK_POSTGRES_PASSWORD
       userPasswordKey: AUTHENTIK_POSTGRES_PASSWORD
+  primary:
+    # Was BestEffort (resources {}) -> shared cgroup cpu.weight=1 slice; on
+    # CPU-saturated worker-02 (old N5105 nas host) it stalled ~3.6x more than the Burstable server,
+    # pg_isready blew its 5s timeout and kubelet killed it 107x (2026-11-01..07).
+    # The Bitnami subchart ignores global.priorityClassName, so set it here:
+    # the server is kuberseni-critical, its database must be too.
+    priorityClassName: kuberseni-critical
+    resources:
+      requests:
+        # 14d p99 105m, max 189m; 366Mi peak memory (2026-11-26). Was 250m / 256Mi.
+        cpu: 150m
+        memory: 384Mi
+    # Fast shutdown under starvation exceeded 30s and was SIGKILLed (11-07 11:34).
+    terminationGracePeriodSeconds: 120
+    livenessProbe:
+      timeoutSeconds: 15
+    readinessProbe:
+      timeoutSeconds: 10
 
 redis:
   enabled: true
