@@ -39,7 +39,10 @@ configMapGenerator:
     namespace: home-automation
     files:
       - dashboards/bedroom-tablet.json
+      - dashboards/dashboard-climate.json
       - dashboards/dashboard-home.json
+      - dashboards/dashboard-homelab.json
+      - dashboards/dashboard-media.json
       - dashboards/kitchen-tablet.json
       - dashboards/living-room-projector.json
     options:
