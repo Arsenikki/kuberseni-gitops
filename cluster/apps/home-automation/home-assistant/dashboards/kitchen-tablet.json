@@ -20,37 +20,6 @@
               "type": "vertical-stack",
               "cards": [
                 {
-                  "type": "grid",
-                  "columns": 2,
-                  "square": false,
-                  "cards": [
-                    {
-                      "type": "custom:mushroom-light-card",
-                      "entity": "light.kitchen_all_lights",
-                      "name": "Kitchen",
-                      "use_light_color": false,
-                      "show_brightness_control": true,
-                      "show_color_temp_control": false,
-                      "collapsible_controls": false,
-                      "card_mod": {
-                        "style": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: 120px !important; justify-content: center; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --rgb-state-light: 255, 138, 30; --rgb-primary-color: 255, 138, 30; }"
-                      }
-                    },
-                    {
-                      "type": "custom:mushroom-light-card",
-                      "entity": "light.living_room_all_lights",
-                      "name": "Living room",
-                      "use_light_color": false,
-                      "show_brightness_control": true,
-                      "show_color_temp_control": false,
-                      "collapsible_controls": false,
-                      "card_mod": {
-                        "style": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: 120px !important; justify-content: center; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --rgb-state-light: 255, 138, 30; --rgb-primary-color: 255, 138, 30; }"
-                      }
-                    }
-                  ]
-                },
-                {
                   "type": "conditional",
                   "conditions": [
                     {
@@ -391,7 +360,7 @@
                       "p": {
                         "card": {
                           "type": "grid",
-                          "columns": 6,
+                          "columns": 7,
                           "square": false,
                           "cards": [
                             {
@@ -680,13 +649,6 @@
                                 "action": "perform-action",
                                 "perform_action": "script.kitchen_timer_pause_resume"
                               },
-                              "hold_action": {
-                                "action": "perform-action",
-                                "perform_action": "timer.cancel",
-                                "target": {
-                                  "entity_id": "timer.kitchen"
-                                }
-                              },
                               "styles": {
                                 "card": [
                                   {
@@ -728,6 +690,63 @@
                                   },
                                   {
                                     "color": "#000"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "custom:button-card",
+                              "name": "",
+                              "show_icon": true,
+                              "icon": "mdi:stop",
+                              "tap_action": {
+                                "action": "perform-action",
+                                "perform_action": "timer.cancel",
+                                "target": {
+                                  "entity_id": "timer.kitchen"
+                                }
+                              },
+                              "styles": {
+                                "card": [
+                                  {
+                                    "border-radius": "10px"
+                                  },
+                                  {
+                                    "height": "46px"
+                                  },
+                                  {
+                                    "padding": "0"
+                                  },
+                                  {
+                                    "background": "#000"
+                                  },
+                                  {
+                                    "color": "#FFB15C"
+                                  },
+                                  {
+                                    "border": "1px solid rgba(255,170,90,0.40)"
+                                  },
+                                  {
+                                    "box-shadow": "none"
+                                  }
+                                ],
+                                "name": [
+                                  {
+                                    "font-size": "1.05rem"
+                                  },
+                                  {
+                                    "font-family": "Share Tech Mono, monospace"
+                                  },
+                                  {
+                                    "letter-spacing": "0.06em"
+                                  }
+                                ],
+                                "icon": [
+                                  {
+                                    "width": "22px"
+                                  },
+                                  {
+                                    "color": "#FFB15C"
                                   }
                                 ]
                               }
@@ -1088,7 +1107,7 @@
                         "content": "{% set r = states.sensor.kitchen_recipe %}\n{% if r and r.state not in ['unavailable', 'unknown', ''] %}\n{% set a = r.attributes %}\n# {{ r.state }}\n{% if a.get('description') %}*{{ a.get('description') }}*{% endif %}\n\n{% set meta = [] %}{% if a.get('servings') %}{% set meta = meta + ['🍽 ' ~ a.get('servings')] %}{% endif %}{% if a.get('prepMinutes') %}{% set meta = meta + ['🔪 ' ~ a.get('prepMinutes') ~ ' min prep'] %}{% endif %}{% if a.get('cookMinutes') %}{% set meta = meta + ['🔥 ' ~ a.get('cookMinutes') ~ ' min cook'] %}{% endif %}\n{{ meta | join(' · ') }}\n\n## Ingredients\n{% set ns = namespace(g='') %}{% for i in a.get('ingredients') or [] %}{% if i.get('groupName') and i.get('groupName') != ns.g %}{% set ns.g = i.get('groupName') %}\n**{{ ns.g }}**\n{% endif %}- {% if i.get('quantity') %}**{{ i.get('quantity') }}{% if i.get('unit') %} {{ i.get('unit') }}{% endif %}** {% endif %}{{ i.text }}{% if i.get('note') %} — *{{ i.get('note') }}*{% endif %}\n{% endfor %}\n\n## Method\n{% set ns = namespace(g='', n=0) %}{% for s in a.get('steps') or [] %}{% if s.get('groupName') and s.get('groupName') != ns.g %}{% set ns.g = s.get('groupName') %}\n**{{ ns.g }}**\n{% endif %}{% set ns.n = ns.n + 1 %}{{ ns.n }}. {{ s.text }}\n{% endfor %}\n{% if a.get('notesMd') %}\n## Notes\n{{ a.get('notesMd') }}\n{% endif %}\n{% else %}\n# 🍲 No recipe on the panel\nPick one with **Recipe** above, or tap **Open resepti** and choose there.\n{% endif %}\n",
                         "card_mod": {
                           "style": {
-                            ".": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 228px - {{ 300 if not is_state('timer.kitchen', 'idle') else 104 }}px) !important; overflow-y: auto; font-size: 1.05rem; line-height: 1.55; padding: 4px 20px !important; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; }\n            ha-markdown { padding-bottom: 20px; }",
+                            ".": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 100px - {{ 300 if not is_state('timer.kitchen', 'idle') else 104 }}px) !important; overflow-y: auto; font-size: 1.05rem; line-height: 1.55; padding: 4px 20px !important; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; }\n            ha-markdown { padding-bottom: 20px; }",
                             "ha-markdown$": "h1, h2 { font-family: Share Tech Mono, monospace; font-weight: 400; color: #FFC890; }\n            h1 { font-size: 1.9rem; line-height: 1.15; margin: 12px 0 6px; text-shadow: 0 0 10px rgba(255,120,0,0.35); }\n            h2 { font-size: 1.2rem; margin: 18px 0 6px; color: #FF8A1E; letter-spacing: 0.08em; }\n            strong { color: #FFE2C0; } li::marker { color: #FF8A1E; } em { color: rgba(255,170,100,0.45); }"
                           }
                         }
@@ -1101,338 +1120,6 @@
             {
               "type": "vertical-stack",
               "cards": [
-                {
-                  "type": "conditional",
-                  "conditions": [
-                    {
-                      "condition": "state",
-                      "entity": "media_player.all_rooms",
-                      "state_not": [
-                        "playing",
-                        "paused"
-                      ]
-                    }
-                  ],
-                  "card": {
-                    "type": "custom:button-card",
-                    "entity": "weather.forecast_home",
-                    "triggers_update": "all",
-                    "show_icon": false,
-                    "show_name": false,
-                    "show_state": false,
-                    "tap_action": {
-                      "action": "more-info"
-                    },
-                    "custom_fields": {
-                      "t": "[[[ const n = new Date(), s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = (c, i) => { const prev = ((window.__nixie = window.__nixie || {})['clock'] || '')[i]; const ignite = prev !== c;\n  if (c === ':') return '<div style=\"font-family:Share Tech Mono, monospace;font-size:5.120000000000001rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00, 0 0 18px #FF5A00;padding:0 2px\">:</div>';\n  const ghost = ['0', '2', '3', '5', '6', '8', '9'].map(g => '<span style=\"position:absolute;font-family:Share Tech Mono, monospace;font-size:6.4rem;color:rgba(255,160,80,0.045)\">' + g + '</span>').join('');\n  return '<div style=\"position:relative;width:89.60000000000001px;height:147.20000000000002px;margin:0 6.4px;border-radius:44.800000000000004px 44.800000000000004px 15.36px 15.36px;'\n    + 'background:radial-gradient(circle, rgba(255,190,120,0.07) 0.7px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);'\n    + 'border:1px solid rgba(255,190,120,0.18);box-shadow:inset 0 0 14px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;overflow:hidden\">' + ghost\n    + '<span style=\"position:relative;font-family:Share Tech Mono, monospace;font-size:6.4rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00, 0 0 30px rgba(255,90,0,0.6);'\n    + (ignite ? 'animation:nxIgnite 0.6s ease-out ' + (i * 0.07) + 's both' : '') + '\">' + c + '</span></div>'; }; const tubes = s.split('').map(t).join(''); window.__nixie.clock = s;\n        return '<style>@keyframes nxIgnite { 0% { opacity: 0; filter: blur(3px); } 18% { opacity: 0.9; filter: none; } 26% { opacity: 0.25; } 40% { opacity: 1; } 52% { opacity: 0.6; } 70%, 100% { opacity: 1; } }</style>' + '<div style=\"display:flex;align-items:center;justify-content:center\">' + tubes + '</div>'; ]]]",
-                      "d": "[[[ const n = new Date(); const d = n.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();\n        const w = states['weather.forecast_home']; let ws = '';\n        if (w && !['unknown', 'unavailable'].includes(w.state)) ws = '  ·  ' + Math.round(w.attributes.temperature) + '° ' + w.state.replace('partlycloudy', 'partly cloudy').replace('clear-night', 'clear').replace(/-/g, ' ').toUpperCase();\n        return '<div style=\"font-family:Share Tech Mono, monospace;font-size:1.05rem;letter-spacing:0.22em;color:#C98B4E;margin-top:22px;text-align:center\">' + d + ws + '</div>'; ]]]"
-                    },
-                    "styles": {
-                      "card": [
-                        {
-                          "background": "#000000"
-                        },
-                        {
-                          "border-radius": "18px"
-                        },
-                        {
-                          "border": "1px solid rgba(255,150,60,0.16)"
-                        },
-                        {
-                          "box-shadow": "none"
-                        },
-                        {
-                          "height": "[[[ return 'calc(100vh - ' + (states['switch.kitchen_tablet_ha_kiosk_mode'] && states['switch.kitchen_tablet_ha_kiosk_mode'].state === 'on' ? '0px' : 'var(--header-height, 56px)') + ' - 16px - 176px)'; ]]]"
-                        },
-                        {
-                          "padding": "18px"
-                        }
-                      ],
-                      "grid": [
-                        {
-                          "grid-template-areas": "\".\" \"t\" \"d\" \".\""
-                        },
-                        {
-                          "grid-template-rows": "1fr auto auto 1fr"
-                        },
-                        {
-                          "height": "100%"
-                        }
-                      ]
-                    }
-                  }
-                },
-                {
-                  "type": "conditional",
-                  "conditions": [
-                    {
-                      "condition": "state",
-                      "entity": "media_player.all_rooms",
-                      "state_not": [
-                        "playing",
-                        "paused"
-                      ]
-                    }
-                  ],
-                  "card": {
-                    "type": "custom:button-card",
-                    "entity": "media_player.all_rooms",
-                    "show_icon": false,
-                    "show_name": false,
-                    "show_state": false,
-                    "tap_action": {
-                      "action": "perform-action",
-                      "perform_action": "button.press",
-                      "target": {
-                        "entity_id": "button.kitchen_tablet_show_music_library"
-                      }
-                    },
-                    "hold_action": {
-                      "action": "more-info"
-                    },
-                    "custom_fields": {
-                      "lbl": "[[[ return '<div style=\"font-family:Share Tech Mono, monospace;color:rgba(255,170,100,0.45);letter-spacing:0.3em;font-size:0.85rem\">MUSIC</div><div style=\"font-family:Share Tech Mono, monospace;color:#FFB15C;font-size:1.15rem;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis\">' + (entity.attributes.media_title || 'Tap for library') + '</div>'; ]]]",
-                      "c": {
-                        "card": {
-                          "type": "grid",
-                          "columns": 2,
-                          "square": false,
-                          "cards": [
-                            {
-                              "type": "custom:button-card",
-                              "name": "",
-                              "show_icon": true,
-                              "icon": "mdi:play-pause",
-                              "tap_action": {
-                                "action": "perform-action",
-                                "perform_action": "media_player.media_play_pause",
-                                "target": {
-                                  "entity_id": "media_player.all_rooms"
-                                }
-                              },
-                              "styles": {
-                                "card": [
-                                  {
-                                    "border-radius": "10px"
-                                  },
-                                  {
-                                    "height": "46px"
-                                  },
-                                  {
-                                    "padding": "0"
-                                  },
-                                  {
-                                    "background": "#FF8A1E"
-                                  },
-                                  {
-                                    "color": "#000"
-                                  },
-                                  {
-                                    "border": "1px solid #FF8A1E"
-                                  },
-                                  {
-                                    "box-shadow": "none"
-                                  }
-                                ],
-                                "name": [
-                                  {
-                                    "font-size": "1.05rem"
-                                  },
-                                  {
-                                    "font-family": "Share Tech Mono, monospace"
-                                  },
-                                  {
-                                    "letter-spacing": "0.06em"
-                                  }
-                                ],
-                                "icon": [
-                                  {
-                                    "width": "22px"
-                                  },
-                                  {
-                                    "color": "#000"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "type": "custom:button-card",
-                              "name": "",
-                              "show_icon": true,
-                              "icon": "mdi:music-box-multiple",
-                              "tap_action": {
-                                "action": "perform-action",
-                                "perform_action": "button.press",
-                                "target": {
-                                  "entity_id": "button.kitchen_tablet_show_music_library"
-                                }
-                              },
-                              "styles": {
-                                "card": [
-                                  {
-                                    "border-radius": "10px"
-                                  },
-                                  {
-                                    "height": "46px"
-                                  },
-                                  {
-                                    "padding": "0"
-                                  },
-                                  {
-                                    "background": "#000"
-                                  },
-                                  {
-                                    "color": "#FFB15C"
-                                  },
-                                  {
-                                    "border": "1px solid rgba(255,170,90,0.40)"
-                                  },
-                                  {
-                                    "box-shadow": "none"
-                                  }
-                                ],
-                                "name": [
-                                  {
-                                    "font-size": "1.05rem"
-                                  },
-                                  {
-                                    "font-family": "Share Tech Mono, monospace"
-                                  },
-                                  {
-                                    "letter-spacing": "0.06em"
-                                  }
-                                ],
-                                "icon": [
-                                  {
-                                    "width": "22px"
-                                  },
-                                  {
-                                    "color": "#FFB15C"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    },
-                    "styles": {
-                      "card": [
-                        {
-                          "background": "#000000"
-                        },
-                        {
-                          "border-radius": "18px"
-                        },
-                        {
-                          "border": "1px solid rgba(255,150,60,0.16)"
-                        },
-                        {
-                          "box-shadow": "none"
-                        },
-                        {
-                          "height": "104px"
-                        },
-                        {
-                          "padding": "0 18px"
-                        }
-                      ],
-                      "grid": [
-                        {
-                          "grid-template-areas": "\"lbl c\""
-                        },
-                        {
-                          "grid-template-columns": "minmax(0, 1fr) 170px"
-                        },
-                        {
-                          "column-gap": "18px"
-                        },
-                        {
-                          "align-items": "center"
-                        },
-                        {
-                          "height": "100%"
-                        }
-                      ],
-                      "custom_fields": {
-                        "lbl": [
-                          {
-                            "justify-self": "stretch"
-                          },
-                          {
-                            "text-align": "left"
-                          },
-                          {
-                            "min-width": "0"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "conditional",
-                  "conditions": [
-                    {
-                      "condition": "state",
-                      "entity": "media_player.all_rooms",
-                      "state": [
-                        "playing",
-                        "paused"
-                      ]
-                    }
-                  ],
-                  "card": {
-                    "type": "custom:mini-media-player",
-                    "entity": "media_player.all_rooms",
-                    "name": "Music",
-                    "artwork": "full-cover",
-                    "source": "icon",
-                    "info": "short",
-                    "hide": {
-                      "power": true,
-                      "source": true,
-                      "icon": true,
-                      "name": false,
-                      "info": false,
-                      "controls": false,
-                      "volume": false,
-                      "mute": false,
-                      "progress": false
-                    },
-                    "tap_action": {
-                      "action": "perform-action",
-                      "perform_action": "button.press",
-                      "target": {
-                        "entity_id": "button.kitchen_tablet_show_music_library"
-                      }
-                    },
-                    "hold_action": {
-                      "action": "more-info"
-                    },
-                    "shortcuts": {
-                      "columns": 1,
-                      "buttons": [
-                        {
-                          "icon": "mdi:music-box-multiple",
-                          "type": "service",
-                          "id": "button.press",
-                          "data": {
-                            "entity_id": "button.kitchen_tablet_show_music_library"
-                          }
-                        }
-                      ]
-                    },
-                    "card_mod": {
-                      "style": {
-                        ".": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 64px) !important; min-height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 64px) !important; overflow: hidden; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --mini-media-player-progress-height: 22px; --mmp-progress-height: 22px; --mini-media-player-accent-color: #FF8A1E; --mini-media-player-base-color: #FFE2C0; }\n        ha-card::before { display: none !important; padding-top: 0 !important; }\n        .mmp-player { position: relative !important; height: 100% !important; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: flex-end !important; padding: 14px 18px 34px !important; background: linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.92) 92%) !important; }\n        .mmp-player__adds { position: static !important; margin-left: 0 !important; }\n        mmp-shortcuts { position: absolute !important; top: 46px !important; right: 16px !important; width: auto !important; z-index: 3; }\n        .mmp__container { top: auto !important; bottom: 0 !important; margin-top: 0 !important; }\n        .entity__info__name, .entity__info__media { font-family: Share Tech Mono, monospace !important; }",
-                        "mmp-progress$": ".mmp-progress { top: auto !important; bottom: 0 !important; min-height: 40px !important; } .mmp-progress:before { background-color: rgba(0,0,0,0.6) !important; } .progress-bar, .mmp-progress[paused] .progress-bar { background-color: #FF8A1E !important; }",
-                        "mmp-shortcuts$": ".mmp-shortcuts__button { min-width: 56px !important; width: 56px !important; height: 56px !important; margin: 0 !important; border-radius: 50% !important; background: rgba(0, 0, 0, 0.45) !important; border: 1px solid rgba(255, 170, 90, 0.40) !important; color: #FFB15C !important; --mdc-icon-size: 28px; } .mmp-shortcuts__button::before { display: none !important; }",
-                        "mmp-media-controls$": ":host { position: static !important; display: block !important; width: 100% !important; margin-top: 6px !important; } .mmp-media-controls__volume { position: absolute !important; top: 10px !important; left: 12px !important; right: 16px !important; width: auto !important; z-index: 2; } .mmp-media-controls__media { width: 100% !important; max-width: none !important; justify-content: space-evenly !important; margin: 0 !important; } .mmp-media-controls__media ha-icon-button { --mdc-icon-button-size: 62px !important; --mdc-icon-size: 38px !important; width: 62px !important; height: 62px !important; color: #FFE2C0; }"
-                      }
-                    }
-                  }
-                },
                 {
                   "type": "horizontal-stack",
                   "cards": [
@@ -1884,6 +1571,369 @@
                   ]
                 },
                 {
+                  "type": "grid",
+                  "columns": 2,
+                  "square": false,
+                  "cards": [
+                    {
+                      "type": "custom:mushroom-light-card",
+                      "entity": "light.kitchen_all_lights",
+                      "name": "Kitchen",
+                      "use_light_color": false,
+                      "show_brightness_control": true,
+                      "show_color_temp_control": false,
+                      "collapsible_controls": false,
+                      "card_mod": {
+                        "style": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: 120px !important; justify-content: center; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --rgb-state-light: 255, 138, 30; --rgb-primary-color: 255, 138, 30; }"
+                      }
+                    },
+                    {
+                      "type": "custom:mushroom-light-card",
+                      "entity": "light.living_room_all_lights",
+                      "name": "Living room",
+                      "use_light_color": false,
+                      "show_brightness_control": true,
+                      "show_color_temp_control": false,
+                      "collapsible_controls": false,
+                      "card_mod": {
+                        "style": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: 120px !important; justify-content: center; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --rgb-state-light: 255, 138, 30; --rgb-primary-color: 255, 138, 30; }"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.all_rooms",
+                      "state_not": [
+                        "playing",
+                        "paused"
+                      ]
+                    }
+                  ],
+                  "card": {
+                    "type": "custom:button-card",
+                    "entity": "weather.forecast_home",
+                    "triggers_update": "all",
+                    "show_icon": false,
+                    "show_name": false,
+                    "show_state": false,
+                    "tap_action": {
+                      "action": "more-info"
+                    },
+                    "custom_fields": {
+                      "t": "[[[ const n = new Date(), s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = (c, i) => { const prev = ((window.__nixie = window.__nixie || {})['clock'] || '')[i]; const ignite = prev !== c;\n  if (c === ':') return '<div style=\"font-family:Share Tech Mono, monospace;font-size:5.120000000000001rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00, 0 0 18px #FF5A00;padding:0 2px\">:</div>';\n  const ghost = ['0', '2', '3', '5', '6', '8', '9'].map(g => '<span style=\"position:absolute;font-family:Share Tech Mono, monospace;font-size:6.4rem;color:rgba(255,160,80,0.045)\">' + g + '</span>').join('');\n  return '<div style=\"position:relative;width:89.60000000000001px;height:147.20000000000002px;margin:0 6.4px;border-radius:44.800000000000004px 44.800000000000004px 15.36px 15.36px;'\n    + 'background:radial-gradient(circle, rgba(255,190,120,0.07) 0.7px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);'\n    + 'border:1px solid rgba(255,190,120,0.18);box-shadow:inset 0 0 14px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;overflow:hidden\">' + ghost\n    + '<span style=\"position:relative;font-family:Share Tech Mono, monospace;font-size:6.4rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00, 0 0 30px rgba(255,90,0,0.6);'\n    + (ignite ? 'animation:nxIgnite 0.6s ease-out ' + (i * 0.07) + 's both' : '') + '\">' + c + '</span></div>'; }; const tubes = s.split('').map(t).join(''); window.__nixie.clock = s;\n        return '<style>@keyframes nxIgnite { 0% { opacity: 0; filter: blur(3px); } 18% { opacity: 0.9; filter: none; } 26% { opacity: 0.25; } 40% { opacity: 1; } 52% { opacity: 0.6; } 70%, 100% { opacity: 1; } }</style>' + '<div style=\"display:flex;align-items:center;justify-content:center\">' + tubes + '</div>'; ]]]",
+                      "d": "[[[ const n = new Date(); const d = n.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();\n        const w = states['weather.forecast_home']; let ws = '';\n        if (w && !['unknown', 'unavailable'].includes(w.state)) ws = '  ·  ' + Math.round(w.attributes.temperature) + '° ' + w.state.replace('partlycloudy', 'partly cloudy').replace('clear-night', 'clear').replace(/-/g, ' ').toUpperCase();\n        return '<div style=\"font-family:Share Tech Mono, monospace;font-size:1.05rem;letter-spacing:0.22em;color:#C98B4E;margin-top:22px;text-align:center\">' + d + ws + '</div>'; ]]]"
+                    },
+                    "styles": {
+                      "card": [
+                        {
+                          "background": "#000000"
+                        },
+                        {
+                          "border-radius": "18px"
+                        },
+                        {
+                          "border": "1px solid rgba(255,150,60,0.16)"
+                        },
+                        {
+                          "box-shadow": "none"
+                        },
+                        {
+                          "height": "[[[ return 'calc(100vh - ' + (states['switch.kitchen_tablet_ha_kiosk_mode'] && states['switch.kitchen_tablet_ha_kiosk_mode'].state === 'on' ? '0px' : 'var(--header-height, 56px)') + ' - 16px - 304px)'; ]]]"
+                        },
+                        {
+                          "padding": "18px"
+                        }
+                      ],
+                      "grid": [
+                        {
+                          "grid-template-areas": "\".\" \"t\" \"d\" \".\""
+                        },
+                        {
+                          "grid-template-rows": "1fr auto auto 1fr"
+                        },
+                        {
+                          "height": "100%"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.all_rooms",
+                      "state_not": [
+                        "playing",
+                        "paused"
+                      ]
+                    }
+                  ],
+                  "card": {
+                    "type": "custom:button-card",
+                    "entity": "media_player.all_rooms",
+                    "show_icon": false,
+                    "show_name": false,
+                    "show_state": false,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "button.press",
+                      "target": {
+                        "entity_id": "button.kitchen_tablet_show_music_library"
+                      }
+                    },
+                    "hold_action": {
+                      "action": "more-info"
+                    },
+                    "custom_fields": {
+                      "lbl": "[[[ return '<div style=\"font-family:Share Tech Mono, monospace;color:rgba(255,170,100,0.45);letter-spacing:0.3em;font-size:0.85rem\">MUSIC</div><div style=\"font-family:Share Tech Mono, monospace;color:#FFB15C;font-size:1.15rem;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis\">' + (entity.attributes.media_title || 'Tap for library') + '</div>'; ]]]",
+                      "c": {
+                        "card": {
+                          "type": "grid",
+                          "columns": 2,
+                          "square": false,
+                          "cards": [
+                            {
+                              "type": "custom:button-card",
+                              "name": "",
+                              "show_icon": true,
+                              "icon": "mdi:play-pause",
+                              "tap_action": {
+                                "action": "perform-action",
+                                "perform_action": "media_player.media_play_pause",
+                                "target": {
+                                  "entity_id": "media_player.all_rooms"
+                                }
+                              },
+                              "styles": {
+                                "card": [
+                                  {
+                                    "border-radius": "10px"
+                                  },
+                                  {
+                                    "height": "46px"
+                                  },
+                                  {
+                                    "padding": "0"
+                                  },
+                                  {
+                                    "background": "#FF8A1E"
+                                  },
+                                  {
+                                    "color": "#000"
+                                  },
+                                  {
+                                    "border": "1px solid #FF8A1E"
+                                  },
+                                  {
+                                    "box-shadow": "none"
+                                  }
+                                ],
+                                "name": [
+                                  {
+                                    "font-size": "1.05rem"
+                                  },
+                                  {
+                                    "font-family": "Share Tech Mono, monospace"
+                                  },
+                                  {
+                                    "letter-spacing": "0.06em"
+                                  }
+                                ],
+                                "icon": [
+                                  {
+                                    "width": "22px"
+                                  },
+                                  {
+                                    "color": "#000"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "custom:button-card",
+                              "name": "",
+                              "show_icon": true,
+                              "icon": "mdi:music-box-multiple",
+                              "tap_action": {
+                                "action": "perform-action",
+                                "perform_action": "button.press",
+                                "target": {
+                                  "entity_id": "button.kitchen_tablet_show_music_library"
+                                }
+                              },
+                              "styles": {
+                                "card": [
+                                  {
+                                    "border-radius": "10px"
+                                  },
+                                  {
+                                    "height": "46px"
+                                  },
+                                  {
+                                    "padding": "0"
+                                  },
+                                  {
+                                    "background": "#000"
+                                  },
+                                  {
+                                    "color": "#FFB15C"
+                                  },
+                                  {
+                                    "border": "1px solid rgba(255,170,90,0.40)"
+                                  },
+                                  {
+                                    "box-shadow": "none"
+                                  }
+                                ],
+                                "name": [
+                                  {
+                                    "font-size": "1.05rem"
+                                  },
+                                  {
+                                    "font-family": "Share Tech Mono, monospace"
+                                  },
+                                  {
+                                    "letter-spacing": "0.06em"
+                                  }
+                                ],
+                                "icon": [
+                                  {
+                                    "width": "22px"
+                                  },
+                                  {
+                                    "color": "#FFB15C"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "styles": {
+                      "card": [
+                        {
+                          "background": "#000000"
+                        },
+                        {
+                          "border-radius": "18px"
+                        },
+                        {
+                          "border": "1px solid rgba(255,150,60,0.16)"
+                        },
+                        {
+                          "box-shadow": "none"
+                        },
+                        {
+                          "height": "104px"
+                        },
+                        {
+                          "padding": "0 18px"
+                        }
+                      ],
+                      "grid": [
+                        {
+                          "grid-template-areas": "\"lbl c\""
+                        },
+                        {
+                          "grid-template-columns": "minmax(0, 1fr) 170px"
+                        },
+                        {
+                          "column-gap": "18px"
+                        },
+                        {
+                          "align-items": "center"
+                        },
+                        {
+                          "height": "100%"
+                        }
+                      ],
+                      "custom_fields": {
+                        "lbl": [
+                          {
+                            "justify-self": "stretch"
+                          },
+                          {
+                            "text-align": "left"
+                          },
+                          {
+                            "min-width": "0"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.all_rooms",
+                      "state": [
+                        "playing",
+                        "paused"
+                      ]
+                    }
+                  ],
+                  "card": {
+                    "type": "custom:mini-media-player",
+                    "entity": "media_player.all_rooms",
+                    "name": "Music",
+                    "artwork": "full-cover",
+                    "source": "icon",
+                    "info": "short",
+                    "hide": {
+                      "power": true,
+                      "source": true,
+                      "icon": true,
+                      "name": false,
+                      "info": false,
+                      "controls": false,
+                      "volume": false,
+                      "mute": true,
+                      "progress": false
+                    },
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "button.press",
+                      "target": {
+                        "entity_id": "button.kitchen_tablet_show_music_library"
+                      }
+                    },
+                    "hold_action": {
+                      "action": "more-info"
+                    },
+                    "shortcuts": {
+                      "columns": 1,
+                      "buttons": [
+                        {
+                          "icon": "mdi:music-box-multiple",
+                          "type": "service",
+                          "id": "button.press",
+                          "data": {
+                            "entity_id": "button.kitchen_tablet_show_music_library"
+                          }
+                        }
+                      ]
+                    },
+                    "card_mod": {
+                      "style": {
+                        ".": "ha-card { background: #000000 !important; border-radius: 18px !important; border: 1px solid rgba(255,150,60,0.16) !important; box-shadow: none !important; height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 192px) !important; min-height: calc(100vh - {{ '0px' if is_state('switch.kitchen_tablet_ha_kiosk_mode', 'on') else 'var(--header-height, 56px)' }} - 16px - 192px) !important; overflow: hidden; --primary-text-color: #FFC890; --secondary-text-color: rgba(255,170,100,0.45); --card-primary-color: #FFC890; --card-secondary-color: rgba(255,170,100,0.45); color: #FFC890; --ha-card-background: #000; font-family: Share Tech Mono, monospace; --mini-media-player-progress-height: 22px; --mmp-progress-height: 22px; --mini-media-player-accent-color: #FF8A1E; --mini-media-player-base-color: #FFE2C0; }\n        ha-card::before { display: none !important; padding-top: 0 !important; }\n        .mmp-player { position: relative !important; height: 100% !important; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: flex-end !important; padding: 14px 18px 34px !important; background: linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0.92) 92%) !important; }\n        .mmp-player__adds { position: static !important; margin-left: 0 !important; }\n        mmp-shortcuts { position: absolute !important; top: 46px !important; right: 16px !important; width: auto !important; z-index: 3; }\n        .mmp__container { top: auto !important; bottom: 0 !important; margin-top: 0 !important; }\n        .entity__info__name, .entity__info__media { font-family: Share Tech Mono, monospace !important; }",
+                        "mmp-progress$": ".mmp-progress { top: auto !important; bottom: 0 !important; min-height: 40px !important; } .mmp-progress:before { background-color: rgba(0,0,0,0.6) !important; } .progress-bar, .mmp-progress[paused] .progress-bar { background-color: #FF8A1E !important; }",
+                        "mmp-shortcuts$": ".mmp-shortcuts__button { min-width: 56px !important; width: 56px !important; height: 56px !important; margin: 0 !important; border-radius: 50% !important; background: rgba(0, 0, 0, 0.45) !important; border: 1px solid rgba(255, 170, 90, 0.40) !important; color: #FFB15C !important; --mdc-icon-size: 28px; } .mmp-shortcuts__button::before { display: none !important; }",
+                        "mmp-media-controls$": ":host { position: static !important; display: block !important; width: 100% !important; margin-top: 6px !important; } .mmp-media-controls__volume { position: absolute !important; top: 116px !important; right: 30px !important; left: auto !important; width: 42vh !important; z-index: 2; transform-origin: top right; transform: rotate(-90deg); } .mmp-media-controls__media { width: 100% !important; max-width: none !important; justify-content: space-evenly !important; margin: 0 !important; } .mmp-media-controls__media ha-icon-button { --mdc-icon-button-size: 62px !important; --mdc-icon-size: 38px !important; width: 62px !important; height: 62px !important; color: #FFE2C0; }"
+                      }
+                    }
+                  }
+                },
+                {
                   "type": "custom:bubble-card",
                   "card_type": "pop-up",
                   "hash": "#mixer",
@@ -1896,7 +1946,7 @@
                   "bg_opacity": "96",
                   "shadow_opacity": "0",
                   "close_by_clicking_outside": true,
-                  "styles": ".bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: 8px !important;\n      top: auto !important; bottom: 66px !important; width: calc(50vw - 12px) !important; max-width: none !important;\n      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.5) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; overflow: hidden; }\n      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }\n      .bubble-backdrop, .backdrop { display: none !important; }",
+                  "styles": ".bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: 8px !important;\n      top: ${hass.states['switch.kitchen_tablet_ha_kiosk_mode']?.state === 'on' ? '66px' : '122px'} !important; bottom: auto !important; width: calc(50vw - 12px) !important; max-width: none !important;\n      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.5) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; overflow: hidden; }\n      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }\n      .bubble-backdrop, .backdrop { display: none !important; }",
                   "cards": [
                     {
                       "type": "custom:button-card",

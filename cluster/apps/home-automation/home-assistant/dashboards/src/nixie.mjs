@@ -38,6 +38,9 @@ const colJ = (minus) => `calc(100vh - ${HDR_J} - 16px - ${minus}px)`;
 const colJS = (minus) => `[[[ return 'calc(100vh - ' + ${HDR_JS} + ' - 16px - ${minus}px)'; ]]]`;
 
 const GAP = 8, LIGHTS_H = 120, TIMER_SLIM = 104, TIMER_BIG = 300, RECIPE_ROW = 84, MUSIC_BAR = 104, ROOMS_H = 56;
+// The right column starts with the rooms row (and, in the kitchen, the lights);
+// the clock / player fill what is left below.
+const TOP = ROOM === 'kitchen' ? ROOMS_H + GAP + LIGHTS_H + GAP : ROOMS_H + GAP;
 
 // ---------------------------------------------------------------- shared bits
 const PRE = `const a = entity.attributes, st = entity.state;
@@ -80,7 +83,8 @@ const presetCards = (withControls) => [
   ...[5, 10, 15, 30].map(m => pill(String(m), startAct(m))),
   ...(withControls
     ? [pill('+1', { action: 'perform-action', perform_action: 'script.kitchen_timer_add_minute' }),
-       pill('', pauseAct, true, { icon: 'mdi:play-pause', hold: cancelAct })]
+       pill('', pauseAct, true, { icon: 'mdi:play-pause' }),
+       pill('', cancelAct, false, { icon: 'mdi:stop' })]
     : []),
 ];
 
@@ -119,7 +123,7 @@ const timerBig = {
         const t = ${tube(4.6, 'timer')}; const tubes = txt.split('').map(t).join(''); window.__nixie.timer = txt;
         return '${NIXIE_CSS}' + '<div style="display:flex;align-items:center;justify-content:center">' + tubes + '</div>'
           + '<div style="text-align:center;font-family:${MONO};font-size:0.85rem;letter-spacing:0.3em;color:#C98B4E;margin-top:10px">' + (st === 'paused' ? 'PAUSED' : 'RUNNING') + '</div>'; ]]]`,
-      p: { card: { type: 'grid', columns: 6, square: false, cards: presetCards(true) } },
+      p: { card: { type: 'grid', columns: 7, square: false, cards: presetCards(true) } },
     },
     styles: {
       card: [...cssToArr(CARD), { height: `${TIMER_BIG}px` }, { padding: '14px 18px' }],
@@ -163,7 +167,7 @@ const recipeOpen = {
       {
         type: 'markdown', content: recipeMd,
         card_mod: { style: {
-          '.': `ha-card { ${imp(CARD)} height: calc(100vh - ${HDR_J} - 16px - ${LIGHTS_H + RECIPE_ROW + GAP * 3}px - {{ ${TIMER_BIG} if not is_state('timer.kitchen', 'idle') else ${TIMER_SLIM} }}px) !important; overflow-y: auto; font-size: 1.05rem; line-height: 1.55; padding: 4px 20px !important; ${VARS} }
+          '.': `ha-card { ${imp(CARD)} height: calc(100vh - ${HDR_J} - 16px - ${RECIPE_ROW + GAP * 2}px - {{ ${TIMER_BIG} if not is_state('timer.kitchen', 'idle') else ${TIMER_SLIM} }}px) !important; overflow-y: auto; font-size: 1.05rem; line-height: 1.55; padding: 4px 20px !important; ${VARS} }
             ha-markdown { padding-bottom: 20px; }`,
           'ha-markdown$': `h1, h2 { font-family: ${MONO}; font-weight: 400; color: ${TEXT}; }
             h1 { font-size: 1.9rem; line-height: 1.15; margin: 12px 0 6px; text-shadow: 0 0 10px rgba(255,120,0,0.35); }
@@ -195,7 +199,7 @@ const clock = {
     styles: {
       card: PROJ
         ? [{ background: '#000' }, { border: 'none' }, { 'border-radius': '0' }, { 'box-shadow': 'none' }, { height: '100vh' }, { padding: '18px' }]
-        : [...cssToArr(CARD), { height: colJS(MUSIC_BAR + GAP + ROOMS_H + GAP) }, { padding: '18px' }],
+        : [...cssToArr(CARD), { height: colJS(TOP + MUSIC_BAR + GAP) }, { padding: '18px' }],
       grid: [{ 'grid-template-areas': '"." "t" "d" "."' }, { 'grid-template-rows': '1fr auto auto 1fr' }, { height: '100%' }],
     },
   },
@@ -218,12 +222,12 @@ const musicBar = {
   },
 };
 
-const PLAYER_H = PROJ ? '100vh' : colJ(ROOMS_H + GAP);
+const PLAYER_H = PROJ ? '100vh' : colJ(TOP);
 const playerBig = {
   type: 'conditional', conditions: isPlaying,
   card: {
     type: 'custom:mini-media-player', entity: PLAYER, name: PROJ ? 'Living Room' : 'Music', artwork: 'full-cover', source: 'icon', info: 'short',
-    hide: { power: true, source: true, icon: true, name: false, info: false, controls: false, volume: VOLHIDE, mute: VOLHIDE, progress: false },
+    hide: { power: true, source: true, icon: true, name: false, info: false, controls: false, volume: VOLHIDE, mute: true, progress: false },
     tap_action: LIBRARY, hold_action: { action: 'more-info' },
     // mini-media-player only fires tap_action from the title area, not the artwork,
     // so the library also gets a round button in the artwork's top-right corner.
@@ -238,7 +242,7 @@ const playerBig = {
         .entity__info__name, .entity__info__media { font-family: ${MONO} !important; }`,
       'mmp-progress$': `.mmp-progress { top: auto !important; bottom: 0 !important; min-height: 40px !important; } .mmp-progress:before { background-color: rgba(0,0,0,0.6) !important; } .progress-bar, .mmp-progress[paused] .progress-bar { background-color: ${AMBER} !important; }`,
       'mmp-shortcuts$': `.mmp-shortcuts__button { min-width: 56px !important; width: 56px !important; height: 56px !important; margin: 0 !important; border-radius: 50% !important; background: rgba(0, 0, 0, 0.45) !important; border: 1px solid rgba(255, 170, 90, 0.40) !important; color: ${AMBER2} !important; --mdc-icon-size: 28px; } .mmp-shortcuts__button::before { display: none !important; }`,
-      'mmp-media-controls$': `:host { position: static !important; display: block !important; width: 100% !important; margin-top: 6px !important; } .mmp-media-controls__volume { position: absolute !important; top: 10px !important; left: 12px !important; right: 16px !important; width: auto !important; z-index: 2; } .mmp-media-controls__media { width: 100% !important; max-width: none !important; justify-content: space-evenly !important; margin: 0 !important; } .mmp-media-controls__media ha-icon-button { --mdc-icon-button-size: 62px !important; --mdc-icon-size: 38px !important; width: 62px !important; height: 62px !important; color: #FFE2C0; }`,
+      'mmp-media-controls$': `:host { position: static !important; display: block !important; width: 100% !important; margin-top: 6px !important; } .mmp-media-controls__volume { position: absolute !important; top: 116px !important; right: 30px !important; left: auto !important; width: 42vh !important; z-index: 2; transform-origin: top right; transform: rotate(-90deg); } .mmp-media-controls__media { width: 100% !important; max-width: none !important; justify-content: space-evenly !important; margin: 0 !important; } .mmp-media-controls__media ha-icon-button { --mdc-icon-button-size: 62px !important; --mdc-icon-size: 38px !important; width: 62px !important; height: 62px !important; color: #FFE2C0; }`,
     } },
   },
 };
@@ -288,9 +292,9 @@ const projectorView = {
 };
 
 const VIEW = {
-  kitchen: { title: 'Kitchen', path: 'kitchen', icon: 'mdi:silverware-fork-knife', left: [lights, timerSlim, timerBig, recipeIdle, recipeOpen] },
-  bedroom: { title: 'Bedroom', path: 'bedroom', icon: 'mdi:bed', left: [bedLight, bedTiles] },
-}[ROOM] || { left: [] };
+  kitchen: { title: 'Kitchen', path: 'kitchen', icon: 'mdi:silverware-fork-knife', left: [timerSlim, timerBig, recipeIdle, recipeOpen], top: [lights] },
+  bedroom: { title: 'Bedroom', path: 'bedroom', icon: 'mdi:bed', left: [bedLight, bedTiles], top: [] },
+}[ROOM] || { left: [], top: [] };
 const kitchen = {
   type: 'panel', title: VIEW.title, path: VIEW.path, icon: VIEW.icon, background: '#000000',
   cards: [{
@@ -298,7 +302,8 @@ const kitchen = {
     card_mod: { style: `:host { display: block; box-sizing: border-box; padding: 8px; background: #000; min-height: 100vh; }` },
     cards: [
       { type: 'vertical-stack', cards: VIEW.left },
-      { type: 'vertical-stack', cards: [clock, musicBar, playerBig, rooms, mixerPopup({ right: '8px', bottom: `${8 + ROOMS_H + 2}px`, width: 'calc(50vw - 12px)' })] },
+      // The mixer drops down just below the rooms row (lower when HA's header shows).
+      { type: 'vertical-stack', cards: [rooms, ...VIEW.top, clock, musicBar, playerBig, mixerPopup({ right: '8px', top: `${8 + ROOMS_H + 2}px`, topWithHeader: `${8 + ROOMS_H + 2 + 56}px`, kiosk: KIOSK, width: 'calc(50vw - 12px)' })] },
     ],
   }],
 };
