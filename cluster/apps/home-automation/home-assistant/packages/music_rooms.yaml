@@ -48,6 +48,7 @@ script:
         {% endif %}
         {{ ns.players }}
       current: "{{ state_attr('media_player.all_rooms', 'group_members') or [] }}"
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
       to_remove: "{{ current | reject('in', wanted) | list }}"
       to_add: "{{ wanted | reject('in', current) | list }}"
     sequence:
@@ -72,6 +73,21 @@ script:
             # A player that is offline (projector asleep, tablet off) is
             # skipped; the player-back automation below adds it later.
             continue_on_error: true
+      # Swapping the only member (soundbar <-> projector) ends the group's
+      # session; carry on playing where it was.
+      - if:
+          - condition: template
+            value_template: "{{ was_playing and wanted | count > 0 }}"
+        then:
+          - delay: 2
+          - if:
+              - condition: template
+                value_template: "{{ not is_state('media_player.all_rooms', 'playing') }}"
+            then:
+              - action: media_player.media_play
+                target:
+                  entity_id: media_player.all_rooms
+                continue_on_error: true
 
 automation:
   - id: music_rooms_changed
@@ -124,9 +140,11 @@ automation:
             value_template: "{{ states('media_player.living_room_tv') in ['off', 'unavailable', 'unknown'] }}"
         then:
           - action: script.projector_turn_on
-      # The projector's Sendspin player connects to Music Assistant once Kiosk
-      # Satellite runs; until then the soundbar keeps playing.
-      - wait_template: "{{ states('media_player.living_room_projector') not in ['unavailable', 'unknown'] }}"
+      # Until the projector is up, and its Sendspin player is connected to Music
+      # Assistant, the soundbar keeps playing.
+      - wait_template: >-
+          {{ is_state('media_player.living_room_tv', 'on')
+             and states('media_player.living_room_projector') not in ['unavailable', 'unknown'] }}
         timeout: "00:01:30"
       - if:
           - condition: template
@@ -135,11 +153,20 @@ automation:
           - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.music_living_room_display
-          - stop: "Projector player did not come online"
-      - action: button.press
-        target:
-          entity_id: button.living_room_projector_bring_to_front
-        continue_on_error: true
+          - stop: "Projector did not come online"
+      # Waking boots into the launcher; bring Kiosk Satellite to the front once the
+      # projector has settled, and again until it is (its own foreground-app sensor;
+      # the androidtv_remote app_id lags).
+      - repeat:
+          sequence:
+            - delay: 5
+            - action: button.press
+              target:
+                entity_id: button.living_room_projector_bring_to_front
+              continue_on_error: true
+            - wait_template: "{{ is_state('sensor.living_room_projector_foreground_app', 'me.jxl.kiosk_satellite') }}"
+              timeout: 10
+          until: "{{ wait.completed or repeat.index >= 4 }}"
       - action: script.music_rooms_apply
 
   - id: music_living_room_display_off
@@ -150,6 +177,9 @@ automation:
         entity_id: input_boolean.music_living_room_display
         from: "on"
         to: "off"
+    variables:
+      # Captured before the projector goes off and takes the group's session with it.
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
     actions:
       # Turn the projector off only if it is showing Kiosk Satellite, not a film.
       # Do that before the soundbar player takes over: the projector's CEC
@@ -157,8 +187,7 @@ automation:
       # stream wakes it again.
       - if:
           - condition: state
-            entity_id: media_player.living_room_tv
-            attribute: app_id
+            entity_id: sensor.living_room_projector_foreground_app
             state: me.jxl.kiosk_satellite
         then:
           - action: media_player.turn_off
@@ -167,6 +196,15 @@ automation:
             continue_on_error: true
           - delay: 5
       - action: script.music_rooms_apply
+      - if:
+          - condition: template
+            value_template: "{{ was_playing and is_state('input_boolean.music_room_living_room', 'on') }}"
+        then:
+          - delay: 3
+          - action: media_player.media_play
+            target:
+              entity_id: media_player.all_rooms
+            continue_on_error: true
 
   # Projector switched off another way (its remote, HomeKit): back to the soundbar.
   - id: music_living_room_projector_off
