@@ -25,6 +25,20 @@ jobs:
             fi
           done
           exit $rc
+      - name: Device dashboards are generated from dashboards/src
+        run: |
+          node "$HA_DIR/dashboards/generate.mjs"
+          if ! git diff --exit-code -- "$HA_DIR/dashboards"; then
+            echo "::error::dashboards/*.json are stale: run node $HA_DIR/dashboards/generate.mjs and commit the result"
+            exit 1
+          fi
+          for f in "$HA_DIR"/dashboards/*.json "$HA_DIR"/themes/*.yaml; do
+            rel="${f#"$HA_DIR"/}"
+            if ! yq -e ".configMapGenerator[].files[] | select(. == \"$rel\")" "$HA_DIR/kustomization.yaml" >/dev/null; then
+              echo "::error file=$f::$rel is not listed in kustomization.yaml"
+              exit 1
+            fi
+          done
       - name: hass check_config (same version as the cluster)
         run: |
           tag="$(yq '.image.tag' "$HA_DIR/values.yaml")"

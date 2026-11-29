@@ -50,16 +50,6 @@ input_select:
       - "None"
     icon: mdi:book-open-variant
 
-  kitchen_music_zone:
-    name: "Kitchen music zone"
-    # Which player the Kitchen dashboard shows and controls. "Kitchen" is the
-    # tablet's own Kiosk Satellite (Sendspin) player.
-    options:
-      - "Kitchen"
-      - "Living Room"
-      - "Bedroom"
-    icon: mdi:speaker-multiple
-
 timer:
   kitchen:
     name: "Kitchen timer"
