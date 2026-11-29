@@ -7,7 +7,7 @@
 // The music bar/player control the All Rooms group; the rooms row picks where it plays.
 // Usage: ROOM=kitchen|bedroom|projector node nixie.mjs > dashboard.json (generate.mjs runs all).
 import fs from 'fs';
-import { roomsRow, ROOMS_PLAYER } from './rooms.mjs';
+import { roomsRow, mixerPopup, ROOMS_PLAYER } from './rooms.mjs';
 const dir = new URL('.', import.meta.url).pathname;
 const recipeMd = fs.readFileSync(dir + 'recipe.md', 'utf8');
 
@@ -293,7 +293,7 @@ const kitchen = {
     card_mod: { style: `:host { display: block; box-sizing: border-box; padding: 8px; background: #000; min-height: 100vh; }` },
     cards: [
       { type: 'vertical-stack', cards: VIEW.left },
-      { type: 'vertical-stack', cards: [clock, musicBar, playerBig, rooms] },
+      { type: 'vertical-stack', cards: [clock, musicBar, playerBig, rooms, mixerPopup()] },
     ],
   }],
 };

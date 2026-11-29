@@ -1,13 +1,15 @@
-// Shared "rooms" row for the tablet dashboards: toggles which rooms the All Rooms
-// group plays in (packages/music_rooms.yaml), plus a Display button while the
-// living room is on (living room on the projector instead of the soundbar).
+// Shared "rooms" row for the dashboards: tap a chip to toggle which rooms the All
+// Rooms group plays in (packages/music_rooms.yaml); a Display chip appears while
+// the living room is on (living room on the projector instead of the soundbar).
+// Holding any chip opens the mixer (mixerPopup, which every dashboard with the
+// row includes): each room on its own line with its volume and on/off.
 // theme: { on: {bg, fg, border}, off: {bg, fg, border}, font, height, radius, size, icons (default true) }
 export const ROOMS_PLAYER = 'media_player.all_rooms';
 
 export const roomsRow = (theme) => {
   const chip = (entity, name, icon, extra = {}) => ({
     type: 'custom:button-card', entity, name, icon, show_icon: theme.icons !== false, show_state: false, layout: 'icon_name',
-    tap_action: { action: 'toggle' }, hold_action: { action: 'none' },
+    tap_action: { action: 'toggle' }, hold_action: { action: 'navigate', navigation_path: '#mixer' },
     ...extra,
     styles: {
       card: [{ height: `${theme.height}px` }, { padding: '0 10px' }, { 'border-radius': `${theme.radius}px` }, { 'box-shadow': 'none' },
@@ -44,3 +46,26 @@ export const roomsRow = (theme) => {
     ],
   };
 };
+
+// The mixer: master volume, then one line per room with its volume slider and an
+// on/off button (the living room also has Display). The living room's slider is
+// whichever of its two players plays (soundbar, or the projector with Display on).
+const SOFT_FILL = '.bubble-range-fill { opacity: 0.45 !important; }';
+const roomButton = (room) => ({ entity: `input_boolean.music_room_${room}`, icon: 'mdi:power', tap_action: { action: 'toggle' } });
+const displayButton = { entity: 'input_boolean.music_living_room_display', icon: 'mdi:projector', tap_action: { action: 'toggle' } };
+const showDisplay = (state) => [{ condition: 'state', entity: 'input_boolean.music_living_room_display', state }];
+const line = (entity, name, icon, sub_button, visibility) => ({
+  type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon, styles: SOFT_FILL, sub_button,
+  ...(visibility ? { visibility } : {}),
+});
+export const mixer = () => [
+  line(ROOMS_PLAYER, 'All rooms', 'mdi:speaker-multiple', []),
+  line('media_player.kitchen_tablet', 'Kitchen', 'mdi:silverware-fork-knife', [roomButton('kitchen')]),
+  line('media_player.bedroom', 'Bedroom', 'mdi:bed', [roomButton('bedroom')]),
+  line('media_player.q_series_soundbar', 'Living room', 'mdi:sofa', [displayButton, roomButton('living_room')], showDisplay('off')),
+  line('media_player.living_room_projector', 'Living room', 'mdi:projector', [displayButton, roomButton('living_room')], showDisplay('on')),
+];
+export const mixerPopup = () => ({
+  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#mixer', name: 'Rooms', icon: 'mdi:tune-vertical',
+  cards: mixer(),
+});

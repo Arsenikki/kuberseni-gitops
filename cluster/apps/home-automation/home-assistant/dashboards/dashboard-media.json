@@ -41,7 +41,8 @@
                     "action": "toggle"
                   },
                   "hold_action": {
-                    "action": "none"
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
                   },
                   "styles": {
                     "card": [
@@ -142,7 +143,8 @@
                     "action": "toggle"
                   },
                   "hold_action": {
-                    "action": "none"
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
                   },
                   "styles": {
                     "card": [
@@ -243,7 +245,8 @@
                     "action": "toggle"
                   },
                   "hold_action": {
-                    "action": "none"
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
                   },
                   "styles": {
                     "card": [
@@ -353,7 +356,8 @@
                       "action": "toggle"
                     },
                     "hold_action": {
-                      "action": "none"
+                      "action": "navigate",
+                      "navigation_path": "#mixer"
                     },
                     "triggers_update": [
                       "media_player.all_rooms"
@@ -450,9 +454,13 @@
             },
             {
               "type": "custom:bubble-card",
-              "card_type": "separator",
-              "name": "Volume",
-              "icon": "mdi:volume-high"
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.all_rooms",
+              "name": "All rooms",
+              "icon": "mdi:speaker-multiple",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": []
             },
             {
               "type": "custom:bubble-card",
@@ -460,13 +468,15 @@
               "button_type": "slider",
               "entity": "media_player.kitchen_tablet",
               "name": "Kitchen",
-              "icon": "mdi:speaker",
+              "icon": "mdi:silverware-fork-knife",
               "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
-              "visibility": [
+              "sub_button": [
                 {
-                  "condition": "state",
-                  "entity": "media_player.kitchen_tablet",
-                  "state_not": "unavailable"
+                  "entity": "input_boolean.music_room_kitchen",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
                 }
               ]
             },
@@ -476,13 +486,15 @@
               "button_type": "slider",
               "entity": "media_player.bedroom",
               "name": "Bedroom",
-              "icon": "mdi:speaker",
+              "icon": "mdi:bed",
               "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
-              "visibility": [
+              "sub_button": [
                 {
-                  "condition": "state",
-                  "entity": "media_player.bedroom",
-                  "state_not": "unavailable"
+                  "entity": "input_boolean.music_room_bedroom",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
                 }
               ]
             },
@@ -491,14 +503,30 @@
               "card_type": "button",
               "button_type": "slider",
               "entity": "media_player.q_series_soundbar",
-              "name": "Living room · soundbar",
-              "icon": "mdi:speaker",
+              "name": "Living room",
+              "icon": "mdi:sofa",
               "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_living_room_display",
+                  "icon": "mdi:projector",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                },
+                {
+                  "entity": "input_boolean.music_room_living_room",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ],
               "visibility": [
                 {
                   "condition": "state",
-                  "entity": "media_player.q_series_soundbar",
-                  "state_not": "unavailable"
+                  "entity": "input_boolean.music_living_room_display",
+                  "state": "off"
                 }
               ]
             },
@@ -507,14 +535,149 @@
               "card_type": "button",
               "button_type": "slider",
               "entity": "media_player.living_room_projector",
-              "name": "Living room · projector",
-              "icon": "mdi:speaker",
+              "name": "Living room",
+              "icon": "mdi:projector",
               "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_living_room_display",
+                  "icon": "mdi:projector",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                },
+                {
+                  "entity": "input_boolean.music_room_living_room",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ],
               "visibility": [
                 {
                   "condition": "state",
+                  "entity": "input_boolean.music_living_room_display",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#mixer",
+              "name": "Rooms",
+              "icon": "mdi:tune-vertical",
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.all_rooms",
+                  "name": "All rooms",
+                  "icon": "mdi:speaker-multiple",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": []
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.kitchen_tablet",
+                  "name": "Kitchen",
+                  "icon": "mdi:silverware-fork-knife",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_room_kitchen",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.bedroom",
+                  "name": "Bedroom",
+                  "icon": "mdi:bed",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_room_bedroom",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.q_series_soundbar",
+                  "name": "Living room",
+                  "icon": "mdi:sofa",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_living_room_display",
+                      "icon": "mdi:projector",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    },
+                    {
+                      "entity": "input_boolean.music_room_living_room",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    }
+                  ],
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_living_room_display",
+                      "state": "off"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
                   "entity": "media_player.living_room_projector",
-                  "state_not": "unavailable"
+                  "name": "Living room",
+                  "icon": "mdi:projector",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_living_room_display",
+                      "icon": "mdi:projector",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    },
+                    {
+                      "entity": "input_boolean.music_room_living_room",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "toggle"
+                      }
+                    }
+                  ],
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_living_room_display",
+                      "state": "on"
+                    }
+                  ]
                 }
               ]
             }

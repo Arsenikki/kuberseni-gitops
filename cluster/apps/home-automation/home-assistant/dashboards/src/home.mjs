@@ -3,7 +3,7 @@
 // Bubble Card pop-ups with everything in that room, the All Rooms player with the
 // shared rooms row, and the house mode.
 // Usage: node home.mjs > home.json (generate.mjs runs it).
-import { roomsRow, ROOMS_PLAYER } from './rooms.mjs';
+import { roomsRow, mixer, mixerPopup, ROOMS_PLAYER } from './rooms.mjs';
 
 const AMBER = '#FF8A1E', AMBER2 = '#FFB15C';
 const MONO = 'Share Tech Mono, monospace';
@@ -195,9 +195,7 @@ const musicPopup = {
   type: 'custom:bubble-card', card_type: 'pop-up', hash: '#music', name: 'Music', icon: 'mdi:music',
   cards: [
     ...music,
-    { type: 'custom:bubble-card', card_type: 'separator', name: 'Volume', icon: 'mdi:volume-high' },
-    ...[['media_player.kitchen_tablet', 'Kitchen'], ['media_player.bedroom', 'Bedroom'], ['media_player.q_series_soundbar', 'Living room · soundbar'], ['media_player.living_room_projector', 'Living room · projector']]
-      .map(([entity, name]) => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon: 'mdi:speaker', styles: SOFT_FILL, visibility: notUnavailable(entity) })),
+    ...mixer(),
   ],
 };
 
@@ -219,7 +217,7 @@ const home = {
     { type: 'grid', cards: [heading('Music', 'mdi:music'), ...music, heading('House', 'mdi:home-automation'),
       ...MOMENTS.map(moment),
       { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.scene', name: 'House mode', icon: 'mdi:home-switch' }] },
-    { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup] },
+    { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup, mixerPopup()] },
   ],
 };
 

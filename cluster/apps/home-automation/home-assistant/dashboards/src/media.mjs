@@ -1,15 +1,8 @@
 // Media: music (All Rooms), the living-room screen (projector + gaming PC stream),
 // Plex and downloads, in the Nixie theme.
 // Usage: node media.mjs > dashboard-media.json (generate.mjs runs it).
-import { roomsRow, ROOMS_PLAYER } from './rooms.mjs';
-import { AMBER, heading, separator, notUnavailable, stat, toggle, slider, select, action, mediaPlayer } from './kit.mjs';
-
-const SPEAKERS = [
-  ['media_player.kitchen_tablet', 'Kitchen'],
-  ['media_player.bedroom', 'Bedroom'],
-  ['media_player.q_series_soundbar', 'Living room · soundbar'],
-  ['media_player.living_room_projector', 'Living room · projector'],
-];
+import { roomsRow, mixer, mixerPopup, ROOMS_PLAYER } from './rooms.mjs';
+import { AMBER, heading, separator, stat, toggle, select, action, mediaPlayer } from './kit.mjs';
 
 const music = [
   heading('Music', 'mdi:music'),
@@ -18,8 +11,8 @@ const music = [
     on: { bg: AMBER, fg: '#000', border: AMBER }, off: { bg: 'transparent', fg: 'var(--primary-text-color)', border: 'var(--divider-color)' },
     font: 'inherit', height: 44, radius: 22, size: '0.9rem', icons: false,
   }),
-  separator('Volume', 'mdi:volume-high'),
-  ...SPEAKERS.map(([entity, name]) => slider(entity, name, 'mdi:speaker', { visibility: notUnavailable(entity) })),
+  ...mixer(),
+  mixerPopup(),
 ];
 
 const GAMING_ON = { condition: 'state', entity: 'input_boolean.living_room_gaming_active', state: 'on' };
