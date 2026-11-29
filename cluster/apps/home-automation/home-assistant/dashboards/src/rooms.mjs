@@ -51,13 +51,21 @@ export const roomsRow = (theme) => {
 // on/off button (the living room also has Display). The living room's slider is
 // whichever of its two players plays (soundbar, or the projector with Display on).
 const SOFT_FILL = '.bubble-range-fill { opacity: 0.45 !important; }';
-const roomButton = (room) => ({ entity: `input_boolean.music_room_${room}`, icon: 'mdi:power', tap_action: { action: 'toggle' } });
-const displayButton = { entity: 'input_boolean.music_living_room_display', icon: 'mdi:projector', tap_action: { action: 'toggle' } };
+const toggleAction = (entity_id) => ({ action: 'perform-action', perform_action: 'input_boolean.toggle', target: { entity_id } });
+const roomButton = (room) => ({ entity: `input_boolean.music_room_${room}`, icon: 'mdi:power', tap_action: toggleAction(`input_boolean.music_room_${room}`) });
+const displayButton = { entity: 'input_boolean.music_living_room_display', icon: 'mdi:projector', tap_action: toggleAction('input_boolean.music_living_room_display') };
 const showDisplay = (state) => [{ condition: 'state', entity: 'input_boolean.music_living_room_display', state }];
 const line = (entity, name, icon, sub_button, visibility) => ({
   type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon, styles: SOFT_FILL, sub_button,
+  tap_action: { action: 'none' }, double_tap_action: { action: 'none' }, hold_action: { action: 'none' },
   ...(visibility ? { visibility } : {}),
 });
+// A quiet label like the dashboards' MUSIC / TIMER labels, not a button.
+const label = {
+  type: 'custom:button-card', name: 'ROOMS', show_icon: false, tap_action: { action: 'none' },
+  styles: { card: [{ background: 'none' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '2px 6px 4px' }],
+    name: [{ 'justify-self': 'start' }, { 'font-family': 'Share Tech Mono, monospace' }, { 'font-size': '0.85rem' }, { 'letter-spacing': '0.3em' }, { color: 'var(--secondary-text-color)' }] },
+};
 export const mixer = () => [
   line(ROOMS_PLAYER, 'All rooms', 'mdi:speaker-multiple', []),
   line('media_player.kitchen_tablet', 'Kitchen', 'mdi:silverware-fork-knife', [roomButton('kitchen')]),
@@ -65,7 +73,21 @@ export const mixer = () => [
   line('media_player.q_series_soundbar', 'Living room', 'mdi:sofa', [displayButton, roomButton('living_room')], showDisplay('off')),
   line('media_player.living_room_projector', 'Living room', 'mdi:projector', [displayButton, roomButton('living_room')], showDisplay('on')),
 ];
-export const mixerPopup = () => ({
-  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#mixer', name: 'Rooms', icon: 'mdi:tune-vertical',
-  cards: mixer(),
+// anchor (tablets): { right, width, and bottom, or top + topWithHeader + kiosk (the
+// kiosk-mode switch: HA's header is hidden while it is on) } CSS lengths. The mixer then opens as
+// an overlay just above the rooms row, as wide as it, without dimming or blurring
+// the dashboard, as if the row grew upwards; a tap anywhere else closes it. It is
+// only up briefly, so it is translucent (blurred) rather than OLED black.
+// Without anchor it is Bubble's usual pop-up (a bottom sheet on phones).
+export const mixerPopup = (anchor) => ({
+  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#mixer', name: 'Rooms', icon: 'mdi:tune-vertical', show_header: false,
+  ...(anchor ? {
+    popup_mode: 'adaptive-dialog', hide_backdrop: true, bg_blur: '0', bg_opacity: '96', shadow_opacity: '0', close_by_clicking_outside: true,
+    styles: `.bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: ${anchor.right} !important;
+      ${anchor.top ? `top: \${hass.states['${anchor.kiosk}']?.state === 'on' ? '${anchor.top}' : '${anchor.topWithHeader}'} !important; bottom: auto !important;` : `top: auto !important; bottom: ${anchor.bottom} !important;`} width: ${anchor.width} !important; max-width: none !important;
+      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.5) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; overflow: hidden; }
+      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }
+      .bubble-backdrop, .backdrop { display: none !important; }`,
+  } : {}),
+  cards: [label, ...mixer()],
 });
