@@ -128,14 +128,24 @@
                   }
                 },
                 {
-                  "type": "template",
-                  "icon": "mdi:blur",
-                  "entity": "sensor.philips_air_purifier_pm2_5",
-                  "tap_action": {
-                    "action": "more-info"
-                  },
-                  "icon_color": "{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}",
-                  "content": "{{ states('sensor.philips_air_purifier_pm2_5') }} µg/m³"
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.philips_air_purifier_pm2_5",
+                      "state_not": "unavailable"
+                    }
+                  ],
+                  "chip": {
+                    "type": "template",
+                    "icon": "mdi:blur",
+                    "entity": "sensor.philips_air_purifier_pm2_5",
+                    "tap_action": {
+                      "action": "more-info"
+                    },
+                    "icon_color": "{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}",
+                    "content": "{{ states('sensor.philips_air_purifier_pm2_5') }} µg/m³"
+                  }
                 },
                 {
                   "type": "template",
@@ -172,8 +182,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = states('sensor.living_room_temp_sensor_temperature') | float(none) %}{% set n = ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = states('sensor.living_room_temp_sensor_temperature') | float(none) %}{% set n = ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -212,8 +223,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = none %}{% set n = ['light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = none %}{% set n = ['light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -252,8 +264,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = states('sensor.bedroom_temp_sensor_temperature') | float(none) %}{% set n = ['light.bedroom_light_01'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 1 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = states('sensor.bedroom_temp_sensor_temperature') | float(none) %}{% set n = ['light.bedroom_light_01'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 1 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -292,8 +305,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = states('sensor.lobby_motion_sensor_02_temperature') | float(none) %}{% set n = ['light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = states('sensor.lobby_motion_sensor_02_temperature') | float(none) %}{% set n = ['light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -332,8 +346,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = none %}{% set n = ['light.bathroom_light_01', 'light.bathroom_light_02'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 2 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = none %}{% set n = ['light.bathroom_light_01', 'light.bathroom_light_02'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 2 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -372,8 +387,9 @@
               "grid_options": {
                 "columns": 6
               },
+              "scrolling_effect": false,
               "state_content": [
-                "{% set t = states('sensor.office_temp_sensor_temperature') | float(none) %}{% set n = 0 %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if 0 else [])) %}{{ parts | join(' · ') }}"
+                "{% set t = states('sensor.office_temp_sensor_temperature') | float(none) %}{% set n = 0 %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 0 else [])) %}{{ parts | join(' · ') }}"
               ],
               "button_action": {
                 "tap_action": {
@@ -466,7 +482,18 @@
                         "width": "24px"
                       },
                       {
+                        "height": "24px"
+                      },
+                      {
                         "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
                       }
                     ],
                     "grid": [
@@ -556,7 +583,18 @@
                         "width": "24px"
                       },
                       {
+                        "height": "24px"
+                      },
+                      {
                         "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
                       }
                     ],
                     "grid": [
@@ -646,7 +684,18 @@
                         "width": "24px"
                       },
                       {
+                        "height": "24px"
+                      },
+                      {
                         "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
                       }
                     ],
                     "grid": [
@@ -748,7 +797,18 @@
                           "width": "24px"
                         },
                         {
+                          "height": "24px"
+                        },
+                        {
                           "color": "var(--primary-text-color)"
+                        }
+                      ],
+                      "img_cell": [
+                        {
+                          "width": "24px"
+                        },
+                        {
+                          "height": "24px"
                         }
                       ],
                       "grid": [
@@ -863,6 +923,7 @@
                   "entity": "light.living_room_corner_light_01",
                   "name": "Corner light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -878,6 +939,7 @@
                   "entity": "light.living_room_corner_light_02",
                   "name": "Corner light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -893,6 +955,7 @@
                   "entity": "light.living_room_christmas_lights",
                   "name": "Christmas lights",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -913,6 +976,7 @@
                   "button_type": "slider",
                   "entity": "fan.philips_air_purifier",
                   "name": "Air purifier",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "sub_button": [
                     {
                       "entity": "sensor.philips_air_purifier_pm2_5",
@@ -973,6 +1037,7 @@
                   "entity": "light.kitchen_led_strip_01",
                   "name": "LED strip 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -988,6 +1053,7 @@
                   "entity": "light.kitchen_led_strip_02",
                   "name": "LED strip 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1003,6 +1069,7 @@
                   "entity": "light.kitchen_countertop_lights",
                   "name": "Countertop lights",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1092,6 +1159,7 @@
                   "entity": "light.bedroom_light_01",
                   "name": "Light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "sub_button": [
                     {
                       "entity": "light.bedroom_light_01",
@@ -1178,6 +1246,7 @@
                   "entity": "light.lobby_candle_light_01",
                   "name": "Candle light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1193,6 +1262,7 @@
                   "entity": "light.lobby_candle_light_02",
                   "name": "Candle light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1208,6 +1278,7 @@
                   "entity": "light.lobby_candle_light_03",
                   "name": "Candle light 3",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1264,6 +1335,7 @@
                   "entity": "light.bathroom_light_01",
                   "name": "Light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1279,6 +1351,7 @@
                   "entity": "light.bathroom_light_02",
                   "name": "Light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1361,6 +1434,7 @@
                   "entity": "light.living_room_corner_light_01",
                   "name": "Corner light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1376,6 +1450,7 @@
                   "entity": "light.living_room_corner_light_02",
                   "name": "Corner light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1391,6 +1466,7 @@
                   "entity": "light.living_room_christmas_lights",
                   "name": "Christmas lights",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1412,6 +1488,7 @@
                   "entity": "light.kitchen_led_strip_01",
                   "name": "LED strip 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1427,6 +1504,7 @@
                   "entity": "light.kitchen_led_strip_02",
                   "name": "LED strip 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1442,6 +1520,7 @@
                   "entity": "light.kitchen_countertop_lights",
                   "name": "Countertop lights",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1463,6 +1542,7 @@
                   "entity": "light.bedroom_light_01",
                   "name": "Light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1484,6 +1564,7 @@
                   "entity": "light.lobby_candle_light_01",
                   "name": "Candle light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1499,6 +1580,7 @@
                   "entity": "light.lobby_candle_light_02",
                   "name": "Candle light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1514,6 +1596,7 @@
                   "entity": "light.lobby_candle_light_03",
                   "name": "Candle light 3",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1535,6 +1618,7 @@
                   "entity": "light.bathroom_light_01",
                   "name": "Light 1",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1550,6 +1634,7 @@
                   "entity": "light.bathroom_light_02",
                   "name": "Light 2",
                   "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1632,7 +1717,18 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
@@ -1722,7 +1818,18 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
@@ -1812,7 +1919,18 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
@@ -1914,7 +2032,18 @@
                               "width": "24px"
                             },
                             {
+                              "height": "24px"
+                            },
+                            {
                               "color": "var(--primary-text-color)"
+                            }
+                          ],
+                          "img_cell": [
+                            {
+                              "width": "24px"
+                            },
+                            {
+                              "height": "24px"
                             }
                           ],
                           "grid": [
@@ -1966,6 +2095,7 @@
                   "entity": "media_player.kitchen_tablet",
                   "name": "Kitchen",
                   "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1981,6 +2111,7 @@
                   "entity": "media_player.bedroom",
                   "name": "Bedroom",
                   "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -1996,6 +2127,7 @@
                   "entity": "media_player.q_series_soundbar",
                   "name": "Living room · soundbar",
                   "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
@@ -2011,6 +2143,7 @@
                   "entity": "media_player.living_room_projector",
                   "name": "Living room · projector",
                   "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
                   "visibility": [
                     {
                       "condition": "state",
