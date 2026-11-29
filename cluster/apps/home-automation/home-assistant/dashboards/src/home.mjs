@@ -1,0 +1,214 @@
+// Home: the main (phone-first) dashboard in the Nixie theme.
+// Hero (greeting, nixie time, weather) and status chips, a room grid whose tiles open
+// Bubble Card pop-ups with everything in that room, the All Rooms player with the
+// shared rooms row, and the house mode.
+// Usage: node home.mjs > home.json (generate.mjs runs it).
+import { roomsRow, ROOMS_PLAYER } from './rooms.mjs';
+
+const AMBER = '#FF8A1E', AMBER2 = '#FFB15C';
+const MONO = 'Share Tech Mono, monospace';
+
+// ---------------------------------------------------------------- rooms
+// lights: what the room tile counts and the pop-up lists; group: the room's light group.
+const ROOMS = [
+  {
+    hash: 'living-room', name: 'Living Room', icon: 'mdi:sofa', group: 'light.living_room_all_lights',
+    temp: 'sensor.living_room_temp_sensor_temperature', hum: 'sensor.living_room_temp_sensor_humidity',
+    lights: ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'],
+    extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
+      {
+        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier',
+        sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
+      },
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Media', icon: 'mdi:television' },
+      { type: 'custom:bubble-card', card_type: 'media-player', entity: 'media_player.projector', name: 'Projector', cover_background: true },
+      { type: 'custom:bubble-card', card_type: 'button', entity: 'switch.living_room_tv_speakers', name: 'TV speakers', icon: 'mdi:speaker', visibility: notUnavailable('switch.living_room_tv_speakers') },
+    ],
+  },
+  {
+    hash: 'kitchen', name: 'Kitchen', icon: 'mdi:silverware-fork-knife', group: 'light.kitchen_all_lights',
+    lights: ['light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights'],
+    extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Cooking', icon: 'mdi:chef-hat' },
+      { type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: 'timer.kitchen', name: 'Timer', icon: 'mdi:timer-outline' },
+      { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.kitchen_recipe', name: 'Recipe', icon: 'mdi:book-open-variant' },
+    ],
+  },
+  {
+    hash: 'bedroom', name: 'Bedroom', icon: 'mdi:bed', group: 'light.bedroom_light_01',
+    temp: 'sensor.bedroom_temp_sensor_temperature', hum: 'sensor.bedroom_temp_sensor_humidity',
+    lights: ['light.bedroom_light_01'], whiteTemp: true,
+    extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Desk', icon: 'mdi:speaker' },
+      {
+        type: 'custom:bubble-card', card_type: 'button', entity: 'switch.bedroom_speakers', name: 'Monitors', icon: 'mdi:speaker',
+        sub_button: [{ entity: 'sensor.bedroom_speakers_power', state_content: 'state', show_background: false, icon: 'mdi:flash' }],
+      },
+    ],
+  },
+  {
+    hash: 'lobby', name: 'Lobby', icon: 'mdi:door', group: 'light.lobby_all_lights',
+    temp: 'sensor.lobby_motion_sensor_02_temperature',
+    lights: ['light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03'],
+    extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Motion', icon: 'mdi:motion-sensor' },
+      {
+        type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: 'binary_sensor.lobby_motion_sensor_01_occupancy', name: 'Motion',
+        state_content: ['state', 'last-changed'],
+        sub_button: [{ entity: 'binary_sensor.lobby_motion_sensor_02_occupancy', state_content: 'last-changed', show_background: false }],
+      },
+    ],
+  },
+  {
+    hash: 'bathroom', name: 'Bathroom', icon: 'mdi:shower', group: 'light.bathroom_all_lights',
+    lights: ['light.bathroom_light_01', 'light.bathroom_light_02'],
+    extra: () => [
+      { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.bathroom_light_tone', name: 'Light tone', icon: 'mdi:palette' },
+    ],
+  },
+  {
+    hash: 'office', name: 'Office', icon: 'mdi:desk',
+    temp: 'sensor.office_temp_sensor_temperature', hum: 'sensor.office_temp_sensor_humidity',
+    lights: [], extra: () => [],
+  },
+];
+
+// "light.living_room_corner_light_01" in Living Room -> "Corner light 1"
+const lightName = (l, r) => {
+  const words = l.split('.')[1].replace(r.hash.replace(/-/g, '_') + '_', '').split('_').map(w => /^\d+$/.test(w) ? String(+w) : w === 'led' ? 'LED' : w);
+  const n = words.join(' ');
+  return n[0].toUpperCase() + n.slice(1);
+};
+const notUnavailable = (entity) => [{ condition: 'state', entity, state_not: 'unavailable' }];
+const lightsOn = (lights) => `[${lights.map(l => `'${l}'`).join(', ')}] | select('is_state', 'on') | list | count`;
+
+const roomTile = (r) => ({
+  type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: r.group || r.temp, name: r.name, icon: r.icon, force_icon: true,
+  card_layout: 'large', grid_options: { columns: 6 },
+  state_content: [`{% set t = ${r.temp ? `states('${r.temp}') | float(none)` : 'none'} %}{% set n = ${r.lights.length ? lightsOn(r.lights) : 0} %}`
+    + `{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ (' light on' if n == 1 else ' lights on')] if n else (['lights off'] if ${r.lights.length} else [])) %}{{ parts | join(' · ') }}`],
+  button_action: { tap_action: { action: 'navigate', navigation_path: `#${r.hash}` } },
+  tap_action: { action: 'navigate', navigation_path: `#${r.hash}` },
+  hold_action: { action: 'navigate', navigation_path: `#${r.hash}` },
+  ...(r.group ? { sub_button: [{ entity: r.group, icon: 'mdi:lightbulb-group', show_background: true, tap_action: { action: 'toggle' } }] } : {}),
+});
+
+const popup = (r) => ({
+  type: 'custom:bubble-card', card_type: 'pop-up', hash: `#${r.hash}`, name: r.name, icon: r.icon,
+  ...(r.group ? { entity: r.group, button_type: 'switch' } : {}),
+  ...(r.temp ? { sub_button: [{ entity: r.temp, state_content: 'state', show_background: false, icon: 'mdi:thermometer' }] } : {}),
+  cards: [
+    ...(r.temp ? [{ type: 'custom:bubble-card', card_type: 'separator', name: 'Climate', icon: 'mdi:thermometer' },
+      { type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: r.temp, name: 'Temperature', icon: 'mdi:thermometer', grid_options: { columns: 6 } },
+      ...(r.hum ? [{ type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: r.hum, name: 'Humidity', icon: 'mdi:water-percent', grid_options: { columns: 6 } }] : [])] : []),
+    ...(r.lights.length ? [{ type: 'custom:bubble-card', card_type: 'separator', name: 'Lights', icon: 'mdi:lightbulb-group' }] : []),
+    ...r.lights.map(l => ({
+      type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true,
+      ...(r.whiteTemp ? { sub_button: [{ entity: l, sub_button_type: 'slider', light_slider_type: 'white_temp', icon: 'mdi:thermometer-lines' }] } : {}),
+      visibility: notUnavailable(l),
+    })),
+    ...r.extra(),
+  ],
+});
+
+// ---------------------------------------------------------------- hero + status
+const tube = `(c) => c === ':' ? '<span style="font-family:${MONO};font-size:1.3rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00;padding:0 1px">:</span>'
+  : '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:38px;margin:0 1px;border-radius:12px 12px 5px 5px;border:1px solid rgba(255,190,120,0.18);background:radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);font-family:${MONO};font-size:1.5rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00">' + c + '</span>'`;
+const hero = {
+  type: 'custom:button-card', entity: 'weather.forecast_home', triggers_update: 'all', show_icon: false, show_name: false, show_state: false,
+  tap_action: { action: 'more-info' },
+  custom_fields: {
+    g: `[[[ const h = new Date().getHours(); const g = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+      return '<div style="font-size:1.6rem;font-weight:600;color:var(--primary-text-color)">' + g + '</div>'; ]]]`,
+    d: `[[[ const n = new Date(); const d = n.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      const w = entity; let ws = '';
+      if (w && !['unknown', 'unavailable'].includes(w.state)) ws = ' · ' + Math.round(w.attributes.temperature) + '° ' + w.state.replace('partlycloudy', 'partly cloudy').replace('clear-night', 'clear').replace(/-/g, ' ');
+      return '<div style="font-family:${MONO};letter-spacing:0.1em;font-size:0.8rem;line-height:1.4;color:var(--secondary-text-color);text-transform:uppercase;margin-top:4px;white-space:normal">' + d + '<br>' + ws.slice(3) + '</div>'; ]]]`,
+    t: `[[[ const n = new Date(); const s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = ${tube};
+      return '<div style="display:flex;align-items:center">' + s.split('').map(t).join('') + '</div>'; ]]]`,
+  },
+  styles: {
+    card: [{ background: 'transparent' }, { border: 'none' }, { padding: '8px 4px' }],
+    grid: [{ 'grid-template-areas': '"g t" "d t"' }, { 'grid-template-columns': '1fr auto' }, { 'align-items': 'center' }],
+    custom_fields: { g: [{ 'justify-self': 'start' }], d: [{ 'justify-self': 'start' }, { 'text-align': 'left' }], t: [{ 'padding-left': '8px' }] },
+  },
+};
+
+const ALL_LIGHTS = ROOMS.flatMap(r => r.lights);
+// A template chip; with `when` it only shows while that condition holds.
+const chip = ({ when, ...c }) => when ? { type: 'conditional', conditions: when, chip: { type: 'template', ...c } } : { type: 'template', ...c };
+const status = {
+  type: 'custom:mushroom-chips-card', alignment: 'start',
+  chips: [
+    chip({
+      icon: 'mdi:lightbulb-group', icon_color: `{{ 'amber' if (${lightsOn(ALL_LIGHTS)}) else 'disabled' }}`,
+      content: `{% set n = ${lightsOn(ALL_LIGHTS)} %}{{ n }} {{ 'light' if n == 1 else 'lights' }} on`,
+      tap_action: { action: 'navigate', navigation_path: '#lights' },
+    }),
+    chip({
+      icon: 'mdi:music', icon_color: 'amber', entity: ROOMS_PLAYER,
+      content: `{{ state_attr('${ROOMS_PLAYER}', 'media_title') }}`,
+      tap_action: { action: 'navigate', navigation_path: '#music' },
+      when: [{ condition: 'state', entity: ROOMS_PLAYER, state: 'playing' }],
+    }),
+    chip({
+      icon: 'mdi:lightning-bolt', icon_color: 'green', content: 'Off-peak now',
+      entity: 'binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak', tap_action: { action: 'more-info' },
+      when: [{ condition: 'state', entity: 'binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak', state: 'on' }],
+    }),
+    chip({
+      icon: 'mdi:blur', entity: 'sensor.philips_air_purifier_pm2_5', tap_action: { action: 'more-info' },
+      icon_color: `{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}`,
+      content: `{{ states('sensor.philips_air_purifier_pm2_5') }} µg/m³`,
+    }),
+    chip({
+      icon: `{{ 'mdi:home-account' if is_state('person.arseni_leskinen', 'home') else 'mdi:home-export-outline' }}`,
+      icon_color: `{{ 'amber' if is_state('person.arseni_leskinen', 'home') else 'disabled' }}`,
+      content: `{{ 'Home' if is_state('person.arseni_leskinen', 'home') else 'Away' }}`,
+      entity: 'person.arseni_leskinen', tap_action: { action: 'more-info' },
+    }),
+  ],
+};
+
+// ---------------------------------------------------------------- music
+const music = [
+  { type: 'custom:bubble-card', card_type: 'media-player', entity: ROOMS_PLAYER, name: 'Music', cover_background: true, card_layout: 'large-2-rows' },
+  roomsRow({
+    on: { bg: AMBER, fg: '#000', border: AMBER }, off: { bg: 'transparent', fg: 'var(--primary-text-color)', border: 'var(--divider-color)' },
+    font: 'inherit', height: 44, radius: 22, size: '0.9rem', icons: false,
+  }),
+];
+
+// All lights pop-up (from the status chip) and the music pop-up.
+const lightsPopup = {
+  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#lights', name: 'Lights', icon: 'mdi:lightbulb-group',
+  cards: ROOMS.filter(r => r.lights.length).flatMap(r => [
+    { type: 'custom:bubble-card', card_type: 'separator', name: r.name, icon: r.icon },
+    ...r.lights.map(l => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: l, name: lightName(l, r), allow_light_slider_to_0: true, visibility: notUnavailable(l) })),
+  ]),
+};
+const musicPopup = {
+  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#music', name: 'Music', icon: 'mdi:music',
+  cards: [
+    ...music,
+    { type: 'custom:bubble-card', card_type: 'separator', name: 'Volume', icon: 'mdi:volume-high' },
+    ...[['media_player.kitchen_tablet', 'Kitchen'], ['media_player.bedroom', 'Bedroom'], ['media_player.q_series_soundbar', 'Living room · soundbar'], ['media_player.living_room_projector', 'Living room · projector']]
+      .map(([entity, name]) => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity, name, icon: 'mdi:speaker', visibility: notUnavailable(entity) })),
+  ],
+};
+
+// ---------------------------------------------------------------- view
+const heading = (heading, icon) => ({ type: 'heading', heading, icon, heading_style: 'title' });
+const home = {
+  type: 'sections', title: 'Home', path: 'home', icon: 'mdi:home', theme: 'Nixie', max_columns: 3,
+  sections: [
+    { type: 'grid', cards: [hero, status] },
+    { type: 'grid', cards: [heading('Rooms', 'mdi:floor-plan'), ...ROOMS.map(roomTile)] },
+    { type: 'grid', cards: [heading('Music', 'mdi:music'), ...music, heading('House', 'mdi:home-automation'),
+      { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.scene', name: 'House mode', icon: 'mdi:home-switch' }] },
+    { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup] },
+  ],
+};
+
+process.stdout.write(JSON.stringify({ title: 'Home', views: [home] }, null, 1));
