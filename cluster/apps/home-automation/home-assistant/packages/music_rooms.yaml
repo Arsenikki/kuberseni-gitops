@@ -1,0 +1,259 @@
+---
+# Which rooms play music. Every room plays the same thing: Music Assistant's
+# "All Rooms" sync group (media_player.all_rooms, dynamic members) owns the one
+# queue, and Tidal allows one stream at a time anyway. The tablet dashboards
+# toggle the rooms below and play/control media_player.all_rooms.
+#
+# The living room plays on the soundbar's own player (Wi-Fi, Sendspin bridge).
+# With "display" on it plays on the projector's Kiosk Satellite Sendspin player
+# instead: the projector shows Now Playing and sends the audio over HDMI ARC to
+# the soundbar's TV input, so the projector remote's volume (CEC) works and
+# switching to the TV input no longer cuts the music.
+input_boolean:
+  music_room_kitchen:
+    name: "Music in kitchen"
+    icon: mdi:silverware-fork-knife
+  music_room_bedroom:
+    name: "Music in bedroom"
+    icon: mdi:bed
+  music_room_living_room:
+    name: "Music in living room"
+    icon: mdi:sofa
+  music_living_room_display:
+    name: "Living room music on projector"
+    icon: mdi:projector
+
+script:
+  music_rooms_apply:
+    alias: "Music rooms: set All Rooms members"
+    description: >-
+      Make the All Rooms group's members match the room toggles (and the
+      living-room display toggle).
+    mode: queued
+    max: 5
+    variables:
+      wanted: >-
+        {% set ns = namespace(players=[]) %}
+        {% if is_state('input_boolean.music_room_kitchen', 'on') %}
+          {% set ns.players = ns.players + ['media_player.kitchen_tablet'] %}
+        {% endif %}
+        {% if is_state('input_boolean.music_room_bedroom', 'on') %}
+          {% set ns.players = ns.players + ['media_player.bedroom'] %}
+        {% endif %}
+        {% if is_state('input_boolean.music_room_living_room', 'on') %}
+          {% set ns.players = ns.players + [
+               'media_player.living_room_projector'
+               if is_state('input_boolean.music_living_room_display', 'on')
+               else 'media_player.q_series_soundbar'] %}
+        {% endif %}
+        {{ ns.players }}
+      current: "{{ state_attr('media_player.all_rooms', 'group_members') or [] }}"
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
+      to_remove: "{{ current | reject('in', wanted) | list }}"
+      to_add: "{{ wanted | reject('in', current) | list }}"
+    sequence:
+      # Remove first, so the soundbar never gets the soundbar player's stream and
+      # the projector's HDMI audio at once.
+      - repeat:
+          for_each: "{{ to_remove }}"
+          sequence:
+            - action: media_player.unjoin
+              target:
+                entity_id: "{{ repeat.item }}"
+              continue_on_error: true
+      - if:
+          - condition: template
+            value_template: "{{ to_add | count > 0 }}"
+        then:
+          - action: media_player.join
+            target:
+              entity_id: media_player.all_rooms
+            data:
+              group_members: "{{ to_add }}"
+            # A player that is offline (projector asleep, tablet off) is
+            # skipped; the player-back automation below adds it later.
+            continue_on_error: true
+      # Swapping the only member (soundbar <-> projector) ends the group's
+      # session; carry on playing where it was.
+      - if:
+          - condition: template
+            value_template: "{{ was_playing and wanted | count > 0 }}"
+        then:
+          - delay: 2
+          - if:
+              - condition: template
+                value_template: "{{ not is_state('media_player.all_rooms', 'playing') }}"
+            then:
+              - action: media_player.media_play
+                target:
+                  entity_id: media_player.all_rooms
+                continue_on_error: true
+
+automation:
+  - id: music_rooms_changed
+    alias: "Music rooms: room toggled"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_boolean.music_room_kitchen
+          - input_boolean.music_room_bedroom
+          - input_boolean.music_room_living_room
+        not_to:
+          - unavailable
+          - unknown
+    actions:
+      # Living room off also ends display mode (and turns the projector off).
+      - if:
+          - condition: state
+            entity_id: input_boolean.music_room_living_room
+            state: "off"
+          - condition: state
+            entity_id: input_boolean.music_living_room_display
+            state: "on"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.music_living_room_display
+        else:
+          - action: script.music_rooms_apply
+
+  - id: music_living_room_display_on
+    alias: "Music rooms: living room display on"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.music_living_room_display
+        to: "on"
+    variables:
+      # Captured first: waking the projector switches the soundbar to its TV input
+      # (CEC), which drops the soundbar player and ends the group's session.
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
+    actions:
+      - if:
+          - condition: state
+            entity_id: input_boolean.music_room_living_room
+            state: "off"
+        then:
+          # Turning it on runs music_rooms_changed, which applies the members.
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.music_room_living_room
+      - if:
+          - condition: template
+            value_template: "{{ states('media_player.living_room_tv') in ['off', 'unavailable', 'unknown'] }}"
+        then:
+          - action: script.projector_turn_on
+      # Until the projector is up, and its Sendspin player is connected to Music
+      # Assistant, the soundbar keeps playing.
+      - wait_template: >-
+          {{ is_state('media_player.living_room_tv', 'on')
+             and states('media_player.living_room_projector') not in ['unavailable', 'unknown'] }}
+        timeout: "00:01:30"
+      - if:
+          - condition: template
+            value_template: "{{ not wait.completed }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.music_living_room_display
+          - stop: "Projector did not come online"
+      # Waking boots into the launcher. Start Kiosk Satellite through the Android TV
+      # integration (and its own bring-to-front) once the projector has settled, and
+      # once more shortly after; neither its foreground-app sensor nor androidtv's
+      # app_id reports reliably on the projector, so there is nothing to wait on.
+      - repeat:
+          count: 2
+          sequence:
+            - delay: 8
+            - action: remote.turn_on
+              target:
+                entity_id: remote.living_room_tv
+              data:
+                activity: me.jxl.kiosk_satellite
+              continue_on_error: true
+            - action: button.press
+              target:
+                entity_id: button.living_room_projector_bring_to_front
+              continue_on_error: true
+      - action: script.music_rooms_apply
+      - if:
+          - condition: template
+            value_template: "{{ was_playing }}"
+        then:
+          - delay: 3
+          - action: media_player.media_play
+            target:
+              entity_id: media_player.all_rooms
+            continue_on_error: true
+
+  - id: music_living_room_display_off
+    alias: "Music rooms: living room display off"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.music_living_room_display
+        from: "on"
+        to: "off"
+    variables:
+      # Captured before the projector goes off and takes the group's session with it.
+      was_playing: "{{ is_state('media_player.all_rooms', 'playing') }}"
+    actions:
+      # Display off means visuals off: turn the projector off. Do that before the
+      # soundbar player takes over: the projector's CEC power-off can put the
+      # soundbar in standby, and the soundbar player's stream wakes it again.
+      - if:
+          - condition: state
+            entity_id: media_player.living_room_tv
+            state: "on"
+        then:
+          - action: media_player.turn_off
+            target:
+              entity_id: media_player.living_room_tv
+            continue_on_error: true
+          - delay: 5
+      - action: script.music_rooms_apply
+      - if:
+          - condition: template
+            value_template: "{{ was_playing and is_state('input_boolean.music_room_living_room', 'on') }}"
+        then:
+          - delay: 3
+          - action: media_player.media_play
+            target:
+              entity_id: media_player.all_rooms
+            continue_on_error: true
+
+  # Projector switched off another way (its remote, HomeKit): back to the soundbar.
+  - id: music_living_room_projector_off
+    alias: "Music rooms: projector turned off"
+    triggers:
+      - trigger: state
+        entity_id: media_player.living_room_tv
+        to:
+          - "off"
+          - unavailable
+        for: "00:00:20"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.music_living_room_display
+        state: "on"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.music_living_room_display
+
+  # A wanted player that was offline (tablet asleep, Music Assistant restart)
+  # comes back: add it to the group.
+  - id: music_rooms_player_back
+    alias: "Music rooms: player back online"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id:
+          - media_player.kitchen_tablet
+          - media_player.bedroom
+          - media_player.q_series_soundbar
+          - media_player.living_room_projector
+        from: unavailable
+    actions:
+      - action: script.music_rooms_apply
