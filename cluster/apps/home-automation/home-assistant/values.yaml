@@ -15,6 +15,8 @@ env:
 envFrom:
   - secretRef:
       name: argocd-dashboard
+  - secretRef:
+      name: home-assistant-gemini
 
 hostNetwork: true
 
@@ -70,6 +72,19 @@ persistence:
     name: home-assistant-packages
     mountPath: /config/packages
     readOnly: true
+  # Device dashboards and themes: directory mounts too, reloaded by the same sidecar.
+  dashboards:
+    enabled: true
+    type: configMap
+    name: home-assistant-dashboards
+    mountPath: /config/dashboards
+    readOnly: true
+  themes:
+    enabled: true
+    type: configMap
+    name: home-assistant-themes
+    mountPath: /config/themes
+    readOnly: true
 
 # Reloads HA when the packages ConfigMap changes. The kubelet swaps the
 # ..data symlink atomically on every update; on change the sidecar calls HA's
@@ -80,6 +95,9 @@ persistence:
 # Any failure is logged and retried on the next tick; nothing is reloaded from
 # an invalid config. Needs HA_TOKEN (externalsecrets.yaml); until it exists the
 # sidecar only logs that it is waiting.
+# Dashboards and themes are watched the same way: on change it reloads the themes
+# and fires lovelace_updated for every dashboard file, so open screens (the kiosk
+# tablets) fetch the new config; HA re-reads a YAML dashboard whose file changed.
 sidecars:
   packages-reload:
     image: busybox:1.38
@@ -87,11 +105,27 @@ sidecars:
     args:
       - |
         HA=http://127.0.0.1:8123
-        DOMAINS="input_boolean input_button input_datetime input_number input_select input_text timer script scene automation"
+        DOMAINS="input_boolean input_button input_datetime input_number input_select input_text timer script scene rest automation"
         api() { wget -q -O - --header="Authorization: Bearer $HA_TOKEN" --header="Content-Type: application/json" --post-data="{}" "$HA/api/$1"; }
+        post() { wget -q -O - --header="Authorization: Bearer $HA_TOKEN" --header="Content-Type: application/json" --post-data="$2" "$HA/api/$1"; }
         last="$(readlink /packages/..data)"
-        echo "watching /packages (current: $last)"
+        ui_last="$(readlink /dashboards/..data)/$(readlink /themes/..data)"
+        echo "watching /packages (current: $last), /dashboards and /themes"
         while sleep 5; do
+          ui_cur="$(readlink /dashboards/..data)/$(readlink /themes/..data)"
+          if [ "$ui_cur" != "$ui_last" ] && [ -n "${HA_TOKEN:-}" ]; then
+            ok=1
+            api services/frontend/reload_themes >/dev/null || ok=""
+            for f in /dashboards/*.json; do
+              post events/lovelace_updated "{\"url_path\": \"$(basename "$f" .json)\"}" >/dev/null || ok=""
+            done
+            if [ -n "$ok" ]; then
+              echo "dashboards/themes changed ($ui_last -> $ui_cur): themes reloaded, screens told to refresh"
+              ui_last="$ui_cur"
+            else
+              echo "dashboards/themes changed but HA API not reachable yet; retrying"
+            fi
+          fi
           cur="$(readlink /packages/..data)"
           [ "$cur" = "$last" ] && continue
           if [ -z "${HA_TOKEN:-}" ]; then
@@ -131,6 +165,12 @@ sidecars:
       - name: packages
         mountPath: /packages
         readOnly: true
+      - name: dashboards
+        mountPath: /dashboards
+        readOnly: true
+      - name: themes
+        mountPath: /themes
+        readOnly: true
     resources:
       requests:
         cpu: 1m
@@ -140,24 +180,8 @@ sidecars:
 
 # Household-critical: rank HA last for kubelet node-pressure eviction (it was
 # evicted alongside paseo-generic when worker-01 hit DiskPressure 2026-11-10)
-# and let it preempt lower-priority pods if it has to fall back to worker-02.
+# and let it preempt lower-priority pods if its node is short on room.
 priorityClassName: kuberseni-critical
-
-# Prefer anything but worker-02: a 3-vCPU VM on the 4-core "nas" Proxmox host
-# (7 vCPUs on 4 cores; 2026-11-10: load 61, 32% steal, 90% CPU PSI). There the
-# HA python process got ~9s of CPU per 68s wall and never bound :8123 inside the
-# startup window -> 15 restarts. Soft, so HA still schedules if worker-01 is
-# down or tainted (same pattern as authentik).
-affinity:
-  nodeAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-      - weight: 100
-        preference:
-          matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: NotIn
-              values:
-                - worker-02
 
 # Default startup budget is 5s x 30 = 150s with a 1s TCP timeout; on a starved
 # node HA core needs longer, and probe dials time out ("i/o timeout"). Give it
@@ -180,7 +204,9 @@ resources:
     # Was 10m -> cgroup cpu.weight ~1, so HA lost every CPU contention. 250m
     # still fits worker-02's remaining requestable CPU for the soft fallback.
     cpu: 250m
-    memory: 100Mi
+    # Peak working set 1.35Gi over 14d (2026-11-26). 100Mi let the scheduler place
+    # HA on a node that couldn't actually hold it (e.g. during a worker drain).
+    memory: 1280Mi
   limits:
     memory: 2000Mi
 
