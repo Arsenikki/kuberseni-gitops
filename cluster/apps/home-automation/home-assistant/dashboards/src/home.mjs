@@ -201,6 +201,14 @@ const musicPopup = {
   ],
 };
 
+// One-tap moments (packages/house_moments.yaml), half width each.
+const MOMENTS = [['script.house_movie', 'Movie', 'mdi:movie-open'], ['script.house_goodnight', 'Goodnight', 'mdi:weather-night']];
+const moment = ([entity, name, icon]) => ({
+  type: 'custom:bubble-card', card_type: 'button', button_type: 'name', entity, name, icon, grid_options: { columns: 6 },
+  button_action: { tap_action: { action: 'perform-action', perform_action: entity } },
+  tap_action: { action: 'perform-action', perform_action: entity },
+});
+
 // ---------------------------------------------------------------- view
 const heading = (heading, icon) => ({ type: 'heading', heading, icon, heading_style: 'title' });
 const home = {
@@ -209,6 +217,7 @@ const home = {
     { type: 'grid', cards: [hero, status] },
     { type: 'grid', cards: [heading('Rooms', 'mdi:floor-plan'), ...ROOMS.map(roomTile)] },
     { type: 'grid', cards: [heading('Music', 'mdi:music'), ...music, heading('House', 'mdi:home-automation'),
+      ...MOMENTS.map(moment),
       { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.scene', name: 'House mode', icon: 'mdi:home-switch' }] },
     { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup] },
   ],
