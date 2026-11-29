@@ -1,0 +1,2204 @@
+{
+  "title": "Home",
+  "views": [
+    {
+      "type": "sections",
+      "title": "Home",
+      "path": "home",
+      "icon": "mdi:home",
+      "theme": "Nixie",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:button-card",
+              "entity": "weather.forecast_home",
+              "triggers_update": "all",
+              "show_icon": false,
+              "show_name": false,
+              "show_state": false,
+              "tap_action": {
+                "action": "more-info"
+              },
+              "custom_fields": {
+                "g": "[[[ const h = new Date().getHours(); const g = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';\n      return '<div style=\"font-size:1.6rem;font-weight:600;color:var(--primary-text-color)\">' + g + '</div>'; ]]]",
+                "d": "[[[ const n = new Date(); const d = n.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });\n      const w = entity; let ws = '';\n      if (w && !['unknown', 'unavailable'].includes(w.state)) ws = ' · ' + Math.round(w.attributes.temperature) + '° ' + w.state.replace('partlycloudy', 'partly cloudy').replace('clear-night', 'clear').replace(/-/g, ' ');\n      return '<div style=\"font-family:Share Tech Mono, monospace;letter-spacing:0.1em;font-size:0.8rem;line-height:1.4;color:var(--secondary-text-color);text-transform:uppercase;margin-top:4px;white-space:normal\">' + d + '<br>' + ws.slice(3) + '</div>'; ]]]",
+                "t": "[[[ const n = new Date(); const s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = (c) => c === ':' ? '<span style=\"font-family:Share Tech Mono, monospace;font-size:1.3rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00;padding:0 1px\">:</span>'\n  : '<span style=\"display:inline-flex;align-items:center;justify-content:center;width:24px;height:38px;margin:0 1px;border-radius:12px 12px 5px 5px;border:1px solid rgba(255,190,120,0.18);background:radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);font-family:Share Tech Mono, monospace;font-size:1.5rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00\">' + c + '</span>';\n      return '<div style=\"display:flex;align-items:center\">' + s.split('').map(t).join('') + '</div>'; ]]]"
+              },
+              "styles": {
+                "card": [
+                  {
+                    "background": "transparent"
+                  },
+                  {
+                    "border": "none"
+                  },
+                  {
+                    "padding": "8px 4px"
+                  }
+                ],
+                "grid": [
+                  {
+                    "grid-template-areas": "\"g t\" \"d t\""
+                  },
+                  {
+                    "grid-template-columns": "1fr auto"
+                  },
+                  {
+                    "align-items": "center"
+                  }
+                ],
+                "custom_fields": {
+                  "g": [
+                    {
+                      "justify-self": "start"
+                    }
+                  ],
+                  "d": [
+                    {
+                      "justify-self": "start"
+                    },
+                    {
+                      "text-align": "left"
+                    }
+                  ],
+                  "t": [
+                    {
+                      "padding-left": "8px"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "custom:mushroom-chips-card",
+              "alignment": "start",
+              "chips": [
+                {
+                  "type": "template",
+                  "icon": "mdi:lightbulb-group",
+                  "icon_color": "{{ 'amber' if (['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights', 'light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights', 'light.bedroom_light_01', 'light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03', 'light.bathroom_light_01', 'light.bathroom_light_02'] | select('is_state', 'on') | list | count) else 'disabled' }}",
+                  "content": "{% set n = ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights', 'light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights', 'light.bedroom_light_01', 'light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03', 'light.bathroom_light_01', 'light.bathroom_light_02'] | select('is_state', 'on') | list | count %}{{ n }} {{ 'light' if n == 1 else 'lights' }} on",
+                  "tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "#lights"
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.all_rooms",
+                      "state": "playing"
+                    }
+                  ],
+                  "chip": {
+                    "type": "template",
+                    "icon": "mdi:music",
+                    "icon_color": "amber",
+                    "entity": "media_player.all_rooms",
+                    "content": "{{ state_attr('media_player.all_rooms', 'media_title') }}",
+                    "tap_action": {
+                      "action": "navigate",
+                      "navigation_path": "#music"
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak",
+                      "state": "on"
+                    }
+                  ],
+                  "chip": {
+                    "type": "template",
+                    "icon": "mdi:lightning-bolt",
+                    "icon_color": "green",
+                    "content": "Off-peak now",
+                    "entity": "binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak",
+                    "tap_action": {
+                      "action": "more-info"
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.philips_air_purifier_pm2_5",
+                      "state_not": "unavailable"
+                    }
+                  ],
+                  "chip": {
+                    "type": "template",
+                    "icon": "mdi:blur",
+                    "entity": "sensor.philips_air_purifier_pm2_5",
+                    "tap_action": {
+                      "action": "more-info"
+                    },
+                    "icon_color": "{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}",
+                    "content": "{{ states('sensor.philips_air_purifier_pm2_5') }} µg/m³"
+                  }
+                },
+                {
+                  "type": "template",
+                  "icon": "{{ 'mdi:home-account' if is_state('person.arseni_leskinen', 'home') else 'mdi:home-export-outline' }}",
+                  "icon_color": "{{ 'amber' if is_state('person.arseni_leskinen', 'home') else 'disabled' }}",
+                  "content": "{{ 'Home' if is_state('person.arseni_leskinen', 'home') else 'Away' }}",
+                  "entity": "person.arseni_leskinen",
+                  "tap_action": {
+                    "action": "more-info"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Rooms",
+              "icon": "mdi:floor-plan",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "light.living_room_all_lights",
+              "name": "Living Room",
+              "icon": "mdi:sofa",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = states('sensor.living_room_temp_sensor_temperature') | float(none) %}{% set n = ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#living-room"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#living-room"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#living-room"
+              },
+              "sub_button": [
+                {
+                  "entity": "light.living_room_all_lights",
+                  "icon": "mdi:lightbulb-group",
+                  "show_background": true,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "light.kitchen_all_lights",
+              "name": "Kitchen",
+              "icon": "mdi:silverware-fork-knife",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = none %}{% set n = ['light.kitchen_led_strip_01', 'light.kitchen_led_strip_02', 'light.kitchen_countertop_lights'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#kitchen"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#kitchen"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#kitchen"
+              },
+              "sub_button": [
+                {
+                  "entity": "light.kitchen_all_lights",
+                  "icon": "mdi:lightbulb-group",
+                  "show_background": true,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "light.bedroom_light_01",
+              "name": "Bedroom",
+              "icon": "mdi:bed",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = states('sensor.bedroom_temp_sensor_temperature') | float(none) %}{% set n = ['light.bedroom_light_01'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 1 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#bedroom"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#bedroom"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#bedroom"
+              },
+              "sub_button": [
+                {
+                  "entity": "light.bedroom_light_01",
+                  "icon": "mdi:lightbulb-group",
+                  "show_background": true,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "light.lobby_all_lights",
+              "name": "Lobby",
+              "icon": "mdi:door",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = states('sensor.lobby_motion_sensor_02_temperature') | float(none) %}{% set n = ['light.lobby_candle_light_01', 'light.lobby_candle_light_02', 'light.lobby_candle_light_03'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 3 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#lobby"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#lobby"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#lobby"
+              },
+              "sub_button": [
+                {
+                  "entity": "light.lobby_all_lights",
+                  "icon": "mdi:lightbulb-group",
+                  "show_background": true,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "light.bathroom_all_lights",
+              "name": "Bathroom",
+              "icon": "mdi:shower",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = none %}{% set n = ['light.bathroom_light_01', 'light.bathroom_light_02'] | select('is_state', 'on') | list | count %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 2 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#bathroom"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#bathroom"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#bathroom"
+              },
+              "sub_button": [
+                {
+                  "entity": "light.bathroom_all_lights",
+                  "icon": "mdi:lightbulb-group",
+                  "show_background": true,
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.office_temp_sensor_temperature",
+              "name": "Office",
+              "icon": "mdi:desk",
+              "force_icon": true,
+              "card_layout": "large",
+              "grid_options": {
+                "columns": 6
+              },
+              "scrolling_effect": false,
+              "state_content": [
+                "{% set t = states('sensor.office_temp_sensor_temperature') | float(none) %}{% set n = 0 %}{% set parts = ([(t | round(1)) ~ '°'] if t is not none else []) + ([n ~ ' on'] if n else (['off'] if 0 else [])) %}{{ parts | join(' · ') }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "navigate",
+                  "navigation_path": "#office"
+                }
+              },
+              "tap_action": {
+                "action": "navigate",
+                "navigation_path": "#office"
+              },
+              "hold_action": {
+                "action": "navigate",
+                "navigation_path": "#office"
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Music",
+              "icon": "mdi:music",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "media-player",
+              "entity": "media_player.all_rooms",
+              "name": "Music",
+              "cover_background": true,
+              "card_layout": "large-2-rows"
+            },
+            {
+              "type": "horizontal-stack",
+              "cards": [
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_kitchen",
+                  "name": "Kitchen",
+                  "icon": "mdi:silverware-fork-knife",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_bedroom",
+                  "name": "Bedroom",
+                  "icon": "mdi:bed",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_living_room",
+                  "name": "Living room",
+                  "icon": "mdi:sofa",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_room_living_room",
+                      "state": "on"
+                    }
+                  ],
+                  "card": {
+                    "type": "custom:button-card",
+                    "entity": "input_boolean.music_living_room_display",
+                    "name": "[[[ const on = entity.state === 'on';\n      const g = (states['media_player.all_rooms'] || { attributes: {} }).attributes.group_members || [];\n      return on && !g.includes('media_player.living_room_projector') ? 'Starting…' : 'Display'; ]]]",
+                    "icon": "mdi:projector",
+                    "show_icon": false,
+                    "show_state": false,
+                    "layout": "icon_name",
+                    "tap_action": {
+                      "action": "toggle"
+                    },
+                    "hold_action": {
+                      "action": "none"
+                    },
+                    "triggers_update": [
+                      "media_player.all_rooms"
+                    ],
+                    "styles": {
+                      "card": [
+                        {
+                          "height": "44px"
+                        },
+                        {
+                          "padding": "0 10px"
+                        },
+                        {
+                          "border-radius": "22px"
+                        },
+                        {
+                          "box-shadow": "none"
+                        },
+                        {
+                          "background": "transparent"
+                        },
+                        {
+                          "color": "var(--primary-text-color)"
+                        },
+                        {
+                          "border": "1px solid var(--divider-color)"
+                        }
+                      ],
+                      "name": [
+                        {
+                          "font-family": "inherit"
+                        },
+                        {
+                          "font-size": "0.9rem"
+                        },
+                        {
+                          "letter-spacing": "0.04em"
+                        }
+                      ],
+                      "icon": [
+                        {
+                          "width": "24px"
+                        },
+                        {
+                          "height": "24px"
+                        },
+                        {
+                          "color": "var(--primary-text-color)"
+                        }
+                      ],
+                      "img_cell": [
+                        {
+                          "width": "24px"
+                        },
+                        {
+                          "height": "24px"
+                        }
+                      ],
+                      "grid": [
+                        {
+                          "grid-template-areas": "\"n\""
+                        },
+                        {
+                          "grid-template-columns": "1fr"
+                        }
+                      ]
+                    },
+                    "state": [
+                      {
+                        "value": "on",
+                        "styles": {
+                          "card": [
+                            {
+                              "background": "#FF8A1E"
+                            },
+                            {
+                              "color": "#000"
+                            },
+                            {
+                              "border": "1px solid #FF8A1E"
+                            }
+                          ],
+                          "icon": [
+                            {
+                              "color": "#000"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "heading": "House",
+              "icon": "mdi:home-automation",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "name",
+              "entity": "script.house_movie",
+              "name": "Movie",
+              "icon": "mdi:movie-open",
+              "grid_options": {
+                "columns": 6
+              },
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.house_movie"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.house_movie"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "name",
+              "entity": "script.house_goodnight",
+              "name": "Goodnight",
+              "icon": "mdi:weather-night",
+              "grid_options": {
+                "columns": 6
+              },
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.house_goodnight"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.house_goodnight"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.scene",
+              "name": "House mode",
+              "icon": "mdi:home-switch"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#living-room",
+              "name": "Living Room",
+              "icon": "mdi:sofa",
+              "entity": "light.living_room_all_lights",
+              "button_type": "switch",
+              "sub_button": [
+                {
+                  "entity": "sensor.living_room_temp_sensor_temperature",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:thermometer"
+                }
+              ],
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Climate",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.living_room_temp_sensor_temperature",
+                  "name": "Temperature",
+                  "icon": "mdi:thermometer",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.living_room_temp_sensor_humidity",
+                  "name": "Humidity",
+                  "icon": "mdi:water-percent",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lights",
+                  "icon": "mdi:lightbulb-group"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_corner_light_01",
+                  "name": "Corner light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_corner_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_corner_light_02",
+                  "name": "Corner light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_corner_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_christmas_lights",
+                  "name": "Christmas lights",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_christmas_lights",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Air",
+                  "icon": "mdi:air-filter"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "fan.philips_air_purifier",
+                  "name": "Air purifier",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "sensor.philips_air_purifier_pm2_5",
+                      "icon": "mdi:blur",
+                      "state_content": "state",
+                      "show_background": false
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Media",
+                  "icon": "mdi:television"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "media-player",
+                  "entity": "media_player.projector",
+                  "name": "Projector",
+                  "cover_background": true
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "entity": "switch.living_room_tv_speakers",
+                  "name": "TV speakers",
+                  "icon": "mdi:speaker",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "switch.living_room_tv_speakers",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#kitchen",
+              "name": "Kitchen",
+              "icon": "mdi:silverware-fork-knife",
+              "entity": "light.kitchen_all_lights",
+              "button_type": "switch",
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lights",
+                  "icon": "mdi:lightbulb-group"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_led_strip_01",
+                  "name": "LED strip 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_led_strip_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_led_strip_02",
+                  "name": "LED strip 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_led_strip_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_countertop_lights",
+                  "name": "Countertop lights",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_countertop_lights",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Cooking",
+                  "icon": "mdi:chef-hat"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "timer.kitchen",
+                  "name": "Timer",
+                  "icon": "mdi:timer-outline"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "select",
+                  "entity": "input_select.kitchen_recipe",
+                  "name": "Recipe",
+                  "icon": "mdi:book-open-variant"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#bedroom",
+              "name": "Bedroom",
+              "icon": "mdi:bed",
+              "entity": "light.bedroom_light_01",
+              "button_type": "switch",
+              "sub_button": [
+                {
+                  "entity": "sensor.bedroom_temp_sensor_temperature",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:thermometer"
+                }
+              ],
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Climate",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.bedroom_temp_sensor_temperature",
+                  "name": "Temperature",
+                  "icon": "mdi:thermometer",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.bedroom_temp_sensor_humidity",
+                  "name": "Humidity",
+                  "icon": "mdi:water-percent",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lights",
+                  "icon": "mdi:lightbulb-group"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bedroom_light_01",
+                  "name": "Light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "light.bedroom_light_01",
+                      "sub_button_type": "slider",
+                      "light_slider_type": "white_temp",
+                      "icon": "mdi:thermometer-lines"
+                    }
+                  ],
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bedroom_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Desk",
+                  "icon": "mdi:speaker"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "entity": "switch.bedroom_speakers",
+                  "name": "Monitors",
+                  "icon": "mdi:speaker",
+                  "sub_button": [
+                    {
+                      "entity": "sensor.bedroom_speakers_power",
+                      "state_content": "state",
+                      "show_background": false,
+                      "icon": "mdi:flash"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#lobby",
+              "name": "Lobby",
+              "icon": "mdi:door",
+              "entity": "light.lobby_all_lights",
+              "button_type": "switch",
+              "sub_button": [
+                {
+                  "entity": "sensor.lobby_motion_sensor_02_temperature",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:thermometer"
+                }
+              ],
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Climate",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.lobby_motion_sensor_02_temperature",
+                  "name": "Temperature",
+                  "icon": "mdi:thermometer",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lights",
+                  "icon": "mdi:lightbulb-group"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_01",
+                  "name": "Candle light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_02",
+                  "name": "Candle light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_03",
+                  "name": "Candle light 3",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_03",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Motion",
+                  "icon": "mdi:motion-sensor"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "binary_sensor.lobby_motion_sensor_01_occupancy",
+                  "name": "Motion",
+                  "state_content": [
+                    "state",
+                    "last-changed"
+                  ],
+                  "sub_button": [
+                    {
+                      "entity": "binary_sensor.lobby_motion_sensor_02_occupancy",
+                      "state_content": "last-changed",
+                      "show_background": false
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#bathroom",
+              "name": "Bathroom",
+              "icon": "mdi:shower",
+              "entity": "light.bathroom_all_lights",
+              "button_type": "switch",
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lights",
+                  "icon": "mdi:lightbulb-group"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bathroom_light_01",
+                  "name": "Light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bathroom_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bathroom_light_02",
+                  "name": "Light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bathroom_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "select",
+                  "entity": "input_select.bathroom_light_tone",
+                  "name": "Light tone",
+                  "icon": "mdi:palette"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#office",
+              "name": "Office",
+              "icon": "mdi:desk",
+              "sub_button": [
+                {
+                  "entity": "sensor.office_temp_sensor_temperature",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:thermometer"
+                }
+              ],
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Climate",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.office_temp_sensor_temperature",
+                  "name": "Temperature",
+                  "icon": "mdi:thermometer",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.office_temp_sensor_humidity",
+                  "name": "Humidity",
+                  "icon": "mdi:water-percent",
+                  "grid_options": {
+                    "columns": 6
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#lights",
+              "name": "Lights",
+              "icon": "mdi:lightbulb-group",
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Living Room",
+                  "icon": "mdi:sofa"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_corner_light_01",
+                  "name": "Corner light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_corner_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_corner_light_02",
+                  "name": "Corner light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_corner_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.living_room_christmas_lights",
+                  "name": "Christmas lights",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.living_room_christmas_lights",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Kitchen",
+                  "icon": "mdi:silverware-fork-knife"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_led_strip_01",
+                  "name": "LED strip 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_led_strip_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_led_strip_02",
+                  "name": "LED strip 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_led_strip_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.kitchen_countertop_lights",
+                  "name": "Countertop lights",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.kitchen_countertop_lights",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Bedroom",
+                  "icon": "mdi:bed"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bedroom_light_01",
+                  "name": "Light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bedroom_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Lobby",
+                  "icon": "mdi:door"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_01",
+                  "name": "Candle light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_02",
+                  "name": "Candle light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.lobby_candle_light_03",
+                  "name": "Candle light 3",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.lobby_candle_light_03",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Bathroom",
+                  "icon": "mdi:shower"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bathroom_light_01",
+                  "name": "Light 1",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bathroom_light_01",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "light.bathroom_light_02",
+                  "name": "Light 2",
+                  "allow_light_slider_to_0": true,
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "light.bathroom_light_02",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#music",
+              "name": "Music",
+              "icon": "mdi:music",
+              "cards": [
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "media-player",
+                  "entity": "media_player.all_rooms",
+                  "name": "Music",
+                  "cover_background": true,
+                  "card_layout": "large-2-rows"
+                },
+                {
+                  "type": "horizontal-stack",
+                  "cards": [
+                    {
+                      "type": "custom:button-card",
+                      "entity": "input_boolean.music_room_kitchen",
+                      "name": "Kitchen",
+                      "icon": "mdi:silverware-fork-knife",
+                      "show_icon": false,
+                      "show_state": false,
+                      "layout": "icon_name",
+                      "tap_action": {
+                        "action": "toggle"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      },
+                      "styles": {
+                        "card": [
+                          {
+                            "height": "44px"
+                          },
+                          {
+                            "padding": "0 10px"
+                          },
+                          {
+                            "border-radius": "22px"
+                          },
+                          {
+                            "box-shadow": "none"
+                          },
+                          {
+                            "background": "transparent"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          },
+                          {
+                            "border": "1px solid var(--divider-color)"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "font-family": "inherit"
+                          },
+                          {
+                            "font-size": "0.9rem"
+                          },
+                          {
+                            "letter-spacing": "0.04em"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          }
+                        ],
+                        "grid": [
+                          {
+                            "grid-template-areas": "\"n\""
+                          },
+                          {
+                            "grid-template-columns": "1fr"
+                          }
+                        ]
+                      },
+                      "state": [
+                        {
+                          "value": "on",
+                          "styles": {
+                            "card": [
+                              {
+                                "background": "#FF8A1E"
+                              },
+                              {
+                                "color": "#000"
+                              },
+                              {
+                                "border": "1px solid #FF8A1E"
+                              }
+                            ],
+                            "icon": [
+                              {
+                                "color": "#000"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "custom:button-card",
+                      "entity": "input_boolean.music_room_bedroom",
+                      "name": "Bedroom",
+                      "icon": "mdi:bed",
+                      "show_icon": false,
+                      "show_state": false,
+                      "layout": "icon_name",
+                      "tap_action": {
+                        "action": "toggle"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      },
+                      "styles": {
+                        "card": [
+                          {
+                            "height": "44px"
+                          },
+                          {
+                            "padding": "0 10px"
+                          },
+                          {
+                            "border-radius": "22px"
+                          },
+                          {
+                            "box-shadow": "none"
+                          },
+                          {
+                            "background": "transparent"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          },
+                          {
+                            "border": "1px solid var(--divider-color)"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "font-family": "inherit"
+                          },
+                          {
+                            "font-size": "0.9rem"
+                          },
+                          {
+                            "letter-spacing": "0.04em"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          }
+                        ],
+                        "grid": [
+                          {
+                            "grid-template-areas": "\"n\""
+                          },
+                          {
+                            "grid-template-columns": "1fr"
+                          }
+                        ]
+                      },
+                      "state": [
+                        {
+                          "value": "on",
+                          "styles": {
+                            "card": [
+                              {
+                                "background": "#FF8A1E"
+                              },
+                              {
+                                "color": "#000"
+                              },
+                              {
+                                "border": "1px solid #FF8A1E"
+                              }
+                            ],
+                            "icon": [
+                              {
+                                "color": "#000"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "custom:button-card",
+                      "entity": "input_boolean.music_room_living_room",
+                      "name": "Living room",
+                      "icon": "mdi:sofa",
+                      "show_icon": false,
+                      "show_state": false,
+                      "layout": "icon_name",
+                      "tap_action": {
+                        "action": "toggle"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      },
+                      "styles": {
+                        "card": [
+                          {
+                            "height": "44px"
+                          },
+                          {
+                            "padding": "0 10px"
+                          },
+                          {
+                            "border-radius": "22px"
+                          },
+                          {
+                            "box-shadow": "none"
+                          },
+                          {
+                            "background": "transparent"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          },
+                          {
+                            "border": "1px solid var(--divider-color)"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "font-family": "inherit"
+                          },
+                          {
+                            "font-size": "0.9rem"
+                          },
+                          {
+                            "letter-spacing": "0.04em"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          },
+                          {
+                            "color": "var(--primary-text-color)"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
+                          }
+                        ],
+                        "grid": [
+                          {
+                            "grid-template-areas": "\"n\""
+                          },
+                          {
+                            "grid-template-columns": "1fr"
+                          }
+                        ]
+                      },
+                      "state": [
+                        {
+                          "value": "on",
+                          "styles": {
+                            "card": [
+                              {
+                                "background": "#FF8A1E"
+                              },
+                              {
+                                "color": "#000"
+                              },
+                              {
+                                "border": "1px solid #FF8A1E"
+                              }
+                            ],
+                            "icon": [
+                              {
+                                "color": "#000"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "conditional",
+                      "conditions": [
+                        {
+                          "condition": "state",
+                          "entity": "input_boolean.music_room_living_room",
+                          "state": "on"
+                        }
+                      ],
+                      "card": {
+                        "type": "custom:button-card",
+                        "entity": "input_boolean.music_living_room_display",
+                        "name": "[[[ const on = entity.state === 'on';\n      const g = (states['media_player.all_rooms'] || { attributes: {} }).attributes.group_members || [];\n      return on && !g.includes('media_player.living_room_projector') ? 'Starting…' : 'Display'; ]]]",
+                        "icon": "mdi:projector",
+                        "show_icon": false,
+                        "show_state": false,
+                        "layout": "icon_name",
+                        "tap_action": {
+                          "action": "toggle"
+                        },
+                        "hold_action": {
+                          "action": "none"
+                        },
+                        "triggers_update": [
+                          "media_player.all_rooms"
+                        ],
+                        "styles": {
+                          "card": [
+                            {
+                              "height": "44px"
+                            },
+                            {
+                              "padding": "0 10px"
+                            },
+                            {
+                              "border-radius": "22px"
+                            },
+                            {
+                              "box-shadow": "none"
+                            },
+                            {
+                              "background": "transparent"
+                            },
+                            {
+                              "color": "var(--primary-text-color)"
+                            },
+                            {
+                              "border": "1px solid var(--divider-color)"
+                            }
+                          ],
+                          "name": [
+                            {
+                              "font-family": "inherit"
+                            },
+                            {
+                              "font-size": "0.9rem"
+                            },
+                            {
+                              "letter-spacing": "0.04em"
+                            }
+                          ],
+                          "icon": [
+                            {
+                              "width": "24px"
+                            },
+                            {
+                              "height": "24px"
+                            },
+                            {
+                              "color": "var(--primary-text-color)"
+                            }
+                          ],
+                          "img_cell": [
+                            {
+                              "width": "24px"
+                            },
+                            {
+                              "height": "24px"
+                            }
+                          ],
+                          "grid": [
+                            {
+                              "grid-template-areas": "\"n\""
+                            },
+                            {
+                              "grid-template-columns": "1fr"
+                            }
+                          ]
+                        },
+                        "state": [
+                          {
+                            "value": "on",
+                            "styles": {
+                              "card": [
+                                {
+                                  "background": "#FF8A1E"
+                                },
+                                {
+                                  "color": "#000"
+                                },
+                                {
+                                  "border": "1px solid #FF8A1E"
+                                }
+                              ],
+                              "icon": [
+                                {
+                                  "color": "#000"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Volume",
+                  "icon": "mdi:volume-high"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.kitchen_tablet",
+                  "name": "Kitchen",
+                  "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.kitchen_tablet",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.bedroom",
+                  "name": "Bedroom",
+                  "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.bedroom",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.q_series_soundbar",
+                  "name": "Living room · soundbar",
+                  "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.q_series_soundbar",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.living_room_projector",
+                  "name": "Living room · projector",
+                  "icon": "mdi:speaker",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "media_player.living_room_projector",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
