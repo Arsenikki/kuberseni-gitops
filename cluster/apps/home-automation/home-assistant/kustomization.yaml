@@ -50,6 +50,9 @@ configMapGenerator:
       disableNameSuffixHash: true
       annotations:
         reloader.stakater.com/ignore: "true"
+        # The dashboards are over 256 KB together; client-side apply would copy
+        # them into the last-applied annotation, which is capped at 256 KB.
+        argocd.argoproj.io/sync-options: ServerSideApply=true
   - name: home-assistant-themes
     namespace: home-automation
     files:
