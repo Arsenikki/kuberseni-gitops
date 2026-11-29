@@ -1476,15 +1476,32 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "#FFB15C"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
                           {
+                            "grid-template-areas": "\"i n\""
+                          },
+                          {
+                            "grid-template-columns": "min-content min-content"
+                          },
+                          {
                             "justify-content": "center"
                           },
                           {
-                            "column-gap": "10px"
+                            "column-gap": "12px"
                           }
                         ]
                       },
@@ -1566,15 +1583,32 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "#FFB15C"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
                           {
+                            "grid-template-areas": "\"i n\""
+                          },
+                          {
+                            "grid-template-columns": "min-content min-content"
+                          },
+                          {
                             "justify-content": "center"
                           },
                           {
-                            "column-gap": "10px"
+                            "column-gap": "12px"
                           }
                         ]
                       },
@@ -1656,15 +1690,32 @@
                             "width": "24px"
                           },
                           {
+                            "height": "24px"
+                          },
+                          {
                             "color": "#FFB15C"
+                          }
+                        ],
+                        "img_cell": [
+                          {
+                            "width": "24px"
+                          },
+                          {
+                            "height": "24px"
                           }
                         ],
                         "grid": [
                           {
+                            "grid-template-areas": "\"i n\""
+                          },
+                          {
+                            "grid-template-columns": "min-content min-content"
+                          },
+                          {
                             "justify-content": "center"
                           },
                           {
-                            "column-gap": "10px"
+                            "column-gap": "12px"
                           }
                         ]
                       },
@@ -1758,15 +1809,32 @@
                               "width": "24px"
                             },
                             {
+                              "height": "24px"
+                            },
+                            {
                               "color": "#FFB15C"
+                            }
+                          ],
+                          "img_cell": [
+                            {
+                              "width": "24px"
+                            },
+                            {
+                              "height": "24px"
                             }
                           ],
                           "grid": [
                             {
+                              "grid-template-areas": "\"i n\""
+                            },
+                            {
+                              "grid-template-columns": "min-content min-content"
+                            },
+                            {
                               "justify-content": "center"
                             },
                             {
-                              "column-gap": "10px"
+                              "column-gap": "12px"
                             }
                           ]
                         },
