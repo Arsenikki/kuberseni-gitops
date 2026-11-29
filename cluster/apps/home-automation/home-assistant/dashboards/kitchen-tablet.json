@@ -1875,14 +1875,56 @@
                   "hash": "#mixer",
                   "name": "Rooms",
                   "icon": "mdi:tune-vertical",
+                  "show_header": false,
                   "popup_mode": "adaptive-dialog",
                   "hide_backdrop": true,
                   "bg_blur": "0",
                   "bg_opacity": "96",
                   "shadow_opacity": "0",
                   "close_by_clicking_outside": true,
-                  "styles": ".bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: 8px !important;\n      top: auto !important; bottom: 66px !important; width: calc(50vw - 12px) !important; max-width: none !important;\n      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.82) !important; backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important; overflow: hidden; }\n      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }\n      .bubble-backdrop, .backdrop { display: none !important; }",
+                  "styles": ".bubble-pop-up:not(.editor) { inset-inline-start: auto !important; left: auto !important; right: 8px !important;\n      top: auto !important; bottom: 66px !important; width: calc(50vw - 12px) !important; max-width: none !important;\n      border-radius: 18px !important; border: 1px solid rgba(255, 150, 60, 0.22) !important; background: rgba(8, 5, 2, 0.5) !important; backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; overflow: hidden; }\n      .bubble-pop-up-background { background: transparent !important; opacity: 1 !important; }\n      .bubble-backdrop, .backdrop { display: none !important; }",
                   "cards": [
+                    {
+                      "type": "custom:button-card",
+                      "name": "ROOMS",
+                      "show_icon": false,
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "none"
+                          },
+                          {
+                            "border": "none"
+                          },
+                          {
+                            "box-shadow": "none"
+                          },
+                          {
+                            "padding": "2px 6px 4px"
+                          }
+                        ],
+                        "name": [
+                          {
+                            "justify-self": "start"
+                          },
+                          {
+                            "font-family": "Share Tech Mono, monospace"
+                          },
+                          {
+                            "font-size": "0.85rem"
+                          },
+                          {
+                            "letter-spacing": "0.3em"
+                          },
+                          {
+                            "color": "var(--secondary-text-color)"
+                          }
+                        ]
+                      }
+                    },
                     {
                       "type": "custom:bubble-card",
                       "card_type": "button",
@@ -1891,7 +1933,16 @@
                       "name": "All rooms",
                       "icon": "mdi:speaker-multiple",
                       "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
-                      "sub_button": []
+                      "sub_button": [],
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "double_tap_action": {
+                        "action": "none"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      }
                     },
                     {
                       "type": "custom:bubble-card",
@@ -1906,10 +1957,23 @@
                           "entity": "input_boolean.music_room_kitchen",
                           "icon": "mdi:power",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_room_kitchen"
+                            }
                           }
                         }
-                      ]
+                      ],
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "double_tap_action": {
+                        "action": "none"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      }
                     },
                     {
                       "type": "custom:bubble-card",
@@ -1924,10 +1988,23 @@
                           "entity": "input_boolean.music_room_bedroom",
                           "icon": "mdi:power",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_room_bedroom"
+                            }
                           }
                         }
-                      ]
+                      ],
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "double_tap_action": {
+                        "action": "none"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      }
                     },
                     {
                       "type": "custom:bubble-card",
@@ -1942,17 +2019,34 @@
                           "entity": "input_boolean.music_living_room_display",
                           "icon": "mdi:projector",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_living_room_display"
+                            }
                           }
                         },
                         {
                           "entity": "input_boolean.music_room_living_room",
                           "icon": "mdi:power",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_room_living_room"
+                            }
                           }
                         }
                       ],
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "double_tap_action": {
+                        "action": "none"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      },
                       "visibility": [
                         {
                           "condition": "state",
@@ -1974,17 +2068,34 @@
                           "entity": "input_boolean.music_living_room_display",
                           "icon": "mdi:projector",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_living_room_display"
+                            }
                           }
                         },
                         {
                           "entity": "input_boolean.music_room_living_room",
                           "icon": "mdi:power",
                           "tap_action": {
-                            "action": "toggle"
+                            "action": "perform-action",
+                            "perform_action": "input_boolean.toggle",
+                            "target": {
+                              "entity_id": "input_boolean.music_room_living_room"
+                            }
                           }
                         }
                       ],
+                      "tap_action": {
+                        "action": "none"
+                      },
+                      "double_tap_action": {
+                        "action": "none"
+                      },
+                      "hold_action": {
+                        "action": "none"
+                      },
                       "visibility": [
                         {
                           "condition": "state",
