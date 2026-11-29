@@ -11,6 +11,11 @@ defaultSettings:
   # Both workers mount their data disk at /var/mnt/longhorn-data via Talos machine config.
   defaultDataPath: /var/mnt/longhorn-data
   defaultReplicaCount: 2
+  # Allocated volume size may be up to 3x a disk's capacity (volumes are mostly empty).
+  # Was set live (2026-07, #446 never merged), so this records it; no change on apply.
+  # worker-02's 130 GB data disk is at the limit (415.5 of 418.6 GB on 2026-11-27):
+  # the fix is the SATA SSD for nas, not a higher percentage.
+  storageOverProvisioningPercentage: 300
   # Hard anti-affinity: refuse to place both replicas of a volume on the same node
   # (fail loud / degraded) rather than silently collapsing redundancy onto one node.
   # Set false after the 2026-07-04 incident where worker-02 filled with orphaned
