@@ -1,0 +1,63 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# values.yaml is the app-template Helm values (separate Argo source), not a manifest.
+resources:
+  - configmap.yaml
+  - externalsecrets.yaml
+  - pvc.yaml
+configMapGenerator:
+  # Home Assistant packages, mounted at /config/packages (see values.yaml).
+  # Add every new packages/*.yaml here; CI fails if one is missing.
+  - name: home-assistant-packages
+    namespace: home-automation
+    files:
+      - packages/adaptive_lighting.yaml
+      - packages/bathroom_lights.yaml
+      - packages/bedroom_speakers.yaml
+      - packages/bedroom_tap_dial.yaml
+      - packages/bedroom_tts.yaml
+      - packages/gaming.yaml
+      - packages/house_moments.yaml
+      - packages/kitchen_panel.yaml
+      - packages/light_webhooks.yaml
+      - packages/lights_common.yaml
+      - packages/lobby_lights.yaml
+      - packages/music_rooms.yaml
+      - packages/notifications.yaml
+      - packages/projector.yaml
+      - packages/scenes.yaml
+      - packages/wall_switches.yaml
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        # Package edits are reloaded live by the packages-reload sidecar;
+        # never restart HA for them.
+        reloader.stakater.com/ignore: "true"
+  # Device dashboards (generated, see dashboards/generate.mjs) and themes, mounted as
+  # directories and reloaded live by the packages-reload sidecar like the packages.
+  - name: home-assistant-dashboards
+    namespace: home-automation
+    files:
+      - dashboards/bedroom-tablet.json
+      - dashboards/dashboard-climate.json
+      - dashboards/dashboard-home.json
+      - dashboards/dashboard-homelab.json
+      - dashboards/dashboard-media.json
+      - dashboards/kitchen-tablet.json
+      - dashboards/living-room-projector.json
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        reloader.stakater.com/ignore: "true"
+        # The seven dashboards together are > 256 KiB, the limit for the last-applied-configuration
+        # annotation client-side apply writes, so sync it server-side (2026-11-29).
+        argocd.argoproj.io/sync-options: ServerSideApply=true
+  - name: home-assistant-themes
+    namespace: home-automation
+    files:
+      - themes/nixie.yaml
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        reloader.stakater.com/ignore: "true"

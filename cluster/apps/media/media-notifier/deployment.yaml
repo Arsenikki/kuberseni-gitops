@@ -29,9 +29,10 @@ spec:
         runAsGroup: 65534
         seccompProfile:
           type: RuntimeDefault
+      priorityClassName: kuberseni-low
       containers:
         - name: media-notifier
-          image: python:3.12-alpine
+          image: python:3.14-alpine
           command: ["python3", "/app/relay.py"]
           ports:
             - name: http
