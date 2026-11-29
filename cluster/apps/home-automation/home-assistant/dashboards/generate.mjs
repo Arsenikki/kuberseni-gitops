@@ -7,6 +7,9 @@ const dir = new URL('.', import.meta.url).pathname;
 // file -> [script, ROOM]
 const DASHBOARDS = {
   'dashboard-home': ['home.mjs'],
+  'dashboard-media': ['media.mjs'],
+  'dashboard-climate': ['climate.mjs'],
+  'dashboard-homelab': ['homelab.mjs'],
   'kitchen-tablet': ['nixie.mjs', 'kitchen'],
   'bedroom-tablet': ['nixie.mjs', 'bedroom'],
   'living-room-projector': ['nixie.mjs', 'projector'],

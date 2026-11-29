@@ -1,0 +1,293 @@
+{
+  "title": "Climate & Energy",
+  "views": [
+    {
+      "type": "sections",
+      "title": "Climate & Energy",
+      "path": "climate",
+      "icon": "mdi:home-thermometer",
+      "theme": "Nixie",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Climate",
+              "icon": "mdi:thermometer",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.living_room_temp_sensor_temperature",
+              "name": "Living Room",
+              "icon": "mdi:sofa",
+              "grid_options": {
+                "columns": 6
+              },
+              "sub_button": [
+                {
+                  "entity": "sensor.living_room_temp_sensor_humidity",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:water-percent"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.bedroom_temp_sensor_temperature",
+              "name": "Bedroom",
+              "icon": "mdi:bed",
+              "grid_options": {
+                "columns": 6
+              },
+              "sub_button": [
+                {
+                  "entity": "sensor.bedroom_temp_sensor_humidity",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:water-percent"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.office_temp_sensor_temperature",
+              "name": "Office",
+              "icon": "mdi:desk",
+              "grid_options": {
+                "columns": 6
+              },
+              "sub_button": [
+                {
+                  "entity": "sensor.office_temp_sensor_humidity",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:water-percent"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.lobby_motion_sensor_02_temperature",
+              "name": "Lobby",
+              "icon": "mdi:door",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "history-graph",
+              "title": "Temperature, 24 h",
+              "hours_to_show": 24,
+              "entities": [
+                {
+                  "entity": "sensor.living_room_temp_sensor_temperature",
+                  "name": "Living Room"
+                },
+                {
+                  "entity": "sensor.bedroom_temp_sensor_temperature",
+                  "name": "Bedroom"
+                },
+                {
+                  "entity": "sensor.office_temp_sensor_temperature",
+                  "name": "Office"
+                },
+                {
+                  "entity": "sensor.lobby_motion_sensor_02_temperature",
+                  "name": "Lobby"
+                }
+              ]
+            },
+            {
+              "type": "history-graph",
+              "title": "Humidity, 24 h",
+              "hours_to_show": 24,
+              "entities": [
+                {
+                  "entity": "sensor.living_room_temp_sensor_humidity",
+                  "name": "Living Room"
+                },
+                {
+                  "entity": "sensor.bedroom_temp_sensor_humidity",
+                  "name": "Bedroom"
+                },
+                {
+                  "entity": "sensor.office_temp_sensor_humidity",
+                  "name": "Office"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Air",
+              "icon": "mdi:air-filter",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "fan.philips_air_purifier",
+              "name": "Air purifier",
+              "icon": "mdi:air-purifier",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "fan.philips_air_purifier",
+                  "sub_button_type": "select",
+                  "select_attribute": "preset_modes",
+                  "icon": "mdi:tune-variant",
+                  "show_arrow": false
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.philips_air_purifier_pm2_5",
+              "name": "PM2.5",
+              "icon": "mdi:blur",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.philips_air_purifier_filter_remaining",
+              "name": "Filter left",
+              "icon": "mdi:air-filter",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "history-graph",
+              "title": "PM2.5, 48 h",
+              "hours_to_show": 48,
+              "entities": [
+                {
+                  "entity": "sensor.philips_air_purifier_pm2_5",
+                  "name": "PM2.5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Electricity",
+              "icon": "mdi:lightning-bolt",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.octopus_energy_electricity_25l3278767_1200050996819_current_rate",
+              "name": "Rate now",
+              "icon": "mdi:currency-gbp",
+              "grid_options": {
+                "columns": 12
+              },
+              "state_content": [
+                "{{ (states('sensor.octopus_energy_electricity_25l3278767_1200050996819_current_rate') | float(0) * 100) | round(1) }} p/kWh"
+              ],
+              "sub_button": [
+                {
+                  "entity": "binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak",
+                  "name": "Off-peak",
+                  "show_name": true,
+                  "state_content": "state",
+                  "icon": "mdi:weather-night"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.octopus_energy_electricity_25l3278767_1200050996819_previous_accumulative_consumption",
+              "name": "Used (latest day)",
+              "icon": "mdi:flash",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.octopus_energy_electricity_25l3278767_1200050996819_previous_accumulative_cost",
+              "name": "Cost (latest day)",
+              "icon": "mdi:cash",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:apexcharts-card",
+              "graph_span": "24h",
+              "span": {
+                "start": "day",
+                "offset": "-2d"
+              },
+              "header": {
+                "show": true,
+                "title": "Use per half hour, 2 days ago (kWh)"
+              },
+              "yaxis": [
+                {
+                  "min": 0,
+                  "decimals": 2
+                }
+              ],
+              "apex_config": {
+                "chart": {
+                  "height": 240,
+                  "foreColor": "var(--secondary-text-color)"
+                },
+                "grid": {
+                  "borderColor": "rgba(255, 150, 60, 0.12)"
+                },
+                "legend": {
+                  "show": false
+                }
+              },
+              "series": [
+                {
+                  "entity": "sensor.octopus_energy_electricity_25l3278767_1200050996819_previous_accumulative_consumption",
+                  "name": "Use",
+                  "type": "column",
+                  "color": "#FF8A1E",
+                  "data_generator": "return (entity.attributes.charges || []).map(c => [new Date(c.start).getTime(), c.consumption]);"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
