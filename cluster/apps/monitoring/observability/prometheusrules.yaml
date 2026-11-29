@@ -23,6 +23,29 @@ spec:
           annotations:
             summary: "Alerting pipeline heartbeat (ruler → Alertmanager → healthchecks.io)"
 
+    # gw (NixOS router, 192.168.1.1) is the LAN's DNS server and serves arsenikki.casa
+    # locally. Probed every minute by alloy-metrics (k8s-monitoring extraConfig).
+    - name: network
+      rules:
+        - alert: GatewayDNSDown
+          expr: max(probe_success{job="gw-dns"}) == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "gw DNS (192.168.1.1) isn't answering nas.proxmox.arsenikki.casa correctly: LAN name resolution is broken"
+            description: |
+              Check `systemctl status unbound` on gw (it restarts itself). Quick relief: hand
+              out public resolvers again with `advertiseRouterDns = false` + nixos:deploy
+              (clients pick it up on lease renewal or reconnect).
+        - alert: GatewayDNSProbeMissing
+          expr: absent(probe_success{job="gw-dns"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No gw DNS probe results for 15m (alloy-metrics blackbox probe not running)"
+
     - name: nodes
       rules:
         - alert: KubeNodeNotReady
