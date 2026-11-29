@@ -49,9 +49,20 @@ const PRE = `const a = entity.attributes, st = entity.state;
   const hh = Math.floor(rem / 3600), mm = Math.floor((rem % 3600) / 60), ss = Math.floor(rem % 60);
   const txt = (hh ? hh + ':' + pad(mm) : pad(mm)) + ':' + pad(ss);`;
 
-const tube = (size) => `(c) => c === ':' ? '<div style="font-family:${MONO};font-size:${size * 0.8}rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00, 0 0 18px #FF5A00;padding:0 2px">:</div>'
-  : '<div style="width:${size * 14}px;height:${size * 23}px;margin:0 ${size}px;border-radius:${size * 7}px ${size * 7}px ${size * 2.4}px ${size * 2.4}px;background:radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);border:1px solid rgba(255,190,120,0.18);box-shadow:inset 0 0 14px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center">'
-    + '<span style="font-family:${MONO};font-size:${size}rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00, 0 0 30px rgba(255,90,0,0.6)">' + c + '</span></div>'`;
+// A nixie tube per character. Inside the glass: a fine anode mesh and the unlit
+// cathodes as a faint tangle of digits behind the lit one. A digit that changed
+// since the last render (or on first load) ignites: a short flicker up to full glow.
+// Call sites keep the last string per key in window.__nixie, so only changed
+// digits flicker. NIXIE_CSS holds the keyframes and goes into the field's HTML.
+const NIXIE_CSS = '<style>@keyframes nxIgnite { 0% { opacity: 0; filter: blur(3px); } 18% { opacity: 0.9; filter: none; } 26% { opacity: 0.25; } 40% { opacity: 1; } 52% { opacity: 0.6; } 70%, 100% { opacity: 1; } }</style>';
+const tube = (size, key) => `(c, i) => { const prev = ((window.__nixie = window.__nixie || {})['${key}'] || '')[i]; const ignite = prev !== c;
+  if (c === ':') return '<div style="font-family:${MONO};font-size:${size * 0.8}rem;color:#FF9A3C;text-shadow:0 0 8px #FF7A00, 0 0 18px #FF5A00;padding:0 2px">:</div>';
+  const ghost = ['0', '2', '3', '5', '6', '8', '9'].map(g => '<span style="position:absolute;font-family:${MONO};font-size:${size}rem;color:rgba(255,160,80,0.045)">' + g + '</span>').join('');
+  return '<div style="position:relative;width:${size * 14}px;height:${size * 23}px;margin:0 ${size}px;border-radius:${size * 7}px ${size * 7}px ${size * 2.4}px ${size * 2.4}px;'
+    + 'background:radial-gradient(circle, rgba(255,190,120,0.07) 0.7px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse at 50% 40%, rgba(255,140,40,0.08), #000 70%);'
+    + 'border:1px solid rgba(255,190,120,0.18);box-shadow:inset 0 0 14px rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;overflow:hidden">' + ghost
+    + '<span style="position:relative;font-family:${MONO};font-size:${size}rem;color:#FFB15C;text-shadow:0 0 6px #FF8A1E, 0 0 16px #FF6A00, 0 0 30px rgba(255,90,0,0.6);'
+    + (ignite ? 'animation:nxIgnite 0.6s ease-out ' + (i * 0.07) + 's both' : '') + '">' + c + '</span></div>'; }`;
 
 const pill = (label, action, filled = false, extra = {}) => ({
   type: 'custom:button-card', name: label, show_icon: !!extra.icon, icon: extra.icon, tap_action: action, ...(extra.hold ? { hold_action: extra.hold } : {}),
@@ -105,8 +116,8 @@ const timerBig = {
     tap_action: pauseAct, hold_action: cancelAct,
     custom_fields: {
       tubes: `[[[ ${PRE}
-        const t = ${tube(4.6)};
-        return '<div style="display:flex;align-items:center;justify-content:center">' + txt.split('').map(t).join('') + '</div>'
+        const t = ${tube(4.6, 'timer')}; const tubes = txt.split('').map(t).join(''); window.__nixie.timer = txt;
+        return '${NIXIE_CSS}' + '<div style="display:flex;align-items:center;justify-content:center">' + tubes + '</div>'
           + '<div style="text-align:center;font-family:${MONO};font-size:0.85rem;letter-spacing:0.3em;color:#C98B4E;margin-top:10px">' + (st === 'paused' ? 'PAUSED' : 'RUNNING') + '</div>'; ]]]`,
       p: { card: { type: 'grid', columns: 6, square: false, cards: presetCards(true) } },
     },
@@ -174,8 +185,8 @@ const clock = {
     type: 'custom:button-card', entity: 'weather.forecast_home', triggers_update: 'all', show_icon: false, show_name: false, show_state: false,
     tap_action: { action: 'more-info' },
     custom_fields: {
-      t: `[[[ const n = new Date(), s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = ${tube(6.4)};
-        return '<div style="display:flex;align-items:center;justify-content:center">' + s.split('').map(t).join('') + '</div>'; ]]]`,
+      t: `[[[ const n = new Date(), s = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); const t = ${tube(6.4, 'clock')}; const tubes = s.split('').map(t).join(''); window.__nixie.clock = s;
+        return '${NIXIE_CSS}' + '<div style="display:flex;align-items:center;justify-content:center">' + tubes + '</div>'; ]]]`,
       d: `[[[ const n = new Date(); const d = n.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
         const w = states['weather.forecast_home']; let ws = '';
         if (w && !['unknown', 'unavailable'].includes(w.state)) ws = '  ·  ' + Math.round(w.attributes.temperature) + '° ' + w.state.replace('partlycloudy', 'partly cloudy').replace('clear-night', 'clear').replace(/-/g, ' ').toUpperCase();
