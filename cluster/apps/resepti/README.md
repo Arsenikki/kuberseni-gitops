@@ -42,7 +42,9 @@ kubectl -n argocd get application resepti
 
 ## Releasing a new version
 
-Tag `vX.Y.Z` in the resepti repo (CI builds + pushes both images), then bump the
-`0.1.0` tags in `api.yaml`, `mcp.yaml`, `paseo.yaml` to `X.Y.Z` and merge.
-⚠️ Gate the image-bump merge on CI-green or the paseo StatefulSet will
-ImagePullBackOff (same lesson as coachi).
+Don't bump the tags by hand. A `feat:`/`fix:`/`perf:` merge in the resepti repo
+cuts `vX.Y.Z` (semantic-release) and pushes `ghcr.io/arsenikki/resepti:X.Y.Z`.
+Renovate then opens one PR moving `api.yaml` and `mcp.yaml` together (label
+`own-app/resepti`, no automerge; rule in `.github/renovate.json5`). Merging it is
+the deploy. Renovate only proposes a tag it can already see in ghcr, so the old
+"merge before the image exists → ImagePullBackOff" race is gone.

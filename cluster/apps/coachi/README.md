@@ -44,8 +44,10 @@ the `onepassword` ClusterSecretStore. **Create the item before first sync:**
 - `ghcr.io/arsenikki/coachi-paseo:<tag>` — Paseo daemon + baked coaching-workspace.
 
 Tags are pinned inline in `mcp.yaml` / `api.yaml` / `paseo.yaml` (never `latest`).
-Bump them here on release. The coachi repo's GitHub Actions workflow builds and
-pushes both images on tag.
+Don't bump them by hand: a `feat:`/`fix:`/`perf:` merge in the coachi repo cuts
+`vX.Y.Z` (semantic-release) and pushes the images as `X.Y.Z`, then Renovate opens
+one PR here moving every coachi image to it (label `own-app/coachi`, no 3-day
+wait, no automerge; rule in `.github/renovate.json5`). Merging that PR is the deploy.
 
 The packages are **private**; the cluster pulls them via the `ghcr-credentials`
 image-pull secret (`ghcr-secret.yaml` — a dockerconfigjson ESO renders from the

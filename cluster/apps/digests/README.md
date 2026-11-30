@@ -23,7 +23,7 @@ The Paseo password comes from `paseo-apps-password` (same as resepti), and Teleg
 ## Operations
 
 - Run now: `kubectl create job --from=cronjob/digests manual-$(date +%s) -n digests`
-- Upgrade: tag `vX.Y.Z` in the app repo (CI publishes the image), then bump the tag in `cronjob.yaml`.
+- Upgrade: merge a `feat:`/`fix:`/`perf:` change in the digests repo. Its CI cuts `vX.Y.Z` (semantic-release) and pushes `ghcr.io/arsenikki/digests:X.Y.Z`; Renovate then opens a PR bumping `cronjob.yaml` (label `own-app/digests`, no automerge). Merging that PR is the deploy. Don't edit the tag by hand.
 
 ## Rollout checklist
 
@@ -32,4 +32,4 @@ These values are personal, so the owner fills them in `configmap.yaml`. After ea
 - [ ] **`about_me`**: a line or two about you, used for reply tone and news relevance. Check: the next digest's drafts and news picks reflect it.
 - [ ] **`vip_senders`**: a list of addresses or `@domains`, e.g. `["mum@example.com", "@mybank.com"]`. Check: mail from a VIP is flagged or prioritised in the note.
 - [ ] **`busy_only_calendars`**: first share the work calendar with the personal Google account as "See only free/busy", then add its address. Check: the note shows "Busy (work)" blocks with times and no titles.
-- [ ] **Turn on Gmail drafts and Google Tasks (`actions.enabled: true`)**: only after the Google Tasks and thread-dedupe improvements ship in `Arsenikki/digests` (bump the image tag in `cronjob.yaml` first), and after about a week of proposed replies and tasks in the notes look right. Check: drafts appear in Gmail Drafts, tasks appear in the "AI suggested" list, and `.digests/state.json` in `daily-digests` stops duplicates.
+- [ ] **Turn on Gmail drafts and Google Tasks (`actions.enabled: true`)**: only after the Google Tasks and thread-dedupe improvements ship in `Arsenikki/digests` (merge the Renovate `own-app/digests` PR for that release first), and after about a week of proposed replies and tasks in the notes look right. Check: drafts appear in Gmail Drafts, tasks appear in the "AI suggested" list, and `.digests/state.json` in `daily-digests` stops duplicates.
