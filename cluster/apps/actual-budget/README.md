@@ -52,7 +52,7 @@ has 0 or more than 1), then:
    how many accounts synced and how many transactions were new or matched.
 2. **Trading 212:** reads the account value (`totalValue` of
    `GET /api/v0/equity/account/summary`: cash + investments, in the account's
-   primary currency) and sets the off-budget account **"Trading 212"** to it. The
+   primary currency) and sets the off-budget account **"Trading 212 Stocks ISA"** to it (the key belongs to the Stocks & Shares ISA; an account named "Trading 212" from before 2026-11-30 is renamed on the next run). The
    account is created if missing. Each day gets at most one balance-adjustment
    transaction (payee "Trading 212", `imported_id` `trading212-balance-<date>`); a
    re-run the same day resizes that transaction instead of adding another.
@@ -96,6 +96,12 @@ field becomes a key of the Secret `actual-budget-sync`, mounted at `/secrets`.
    `kubectl annotate externalsecret -n actual-budget actual-budget-sync force-sync=$(date +%s) --overwrite`
 4. Run the job by hand (above) and check the log says `Trading 212: …` without
    `FAILED`.
+
+### Trading 212 Cash ISA: manual monthly entry
+
+Trading 212's Public API only covers Invest and Stocks & Shares ISA accounts, not the Cash ISA.
+Keep the off-budget account **"Trading 212 Cash ISA"** current by hand: once a month,
+*Reconcile* it to the balance shown in the Trading 212 app.
 
 ### Nordnet: manual monthly entry
 
