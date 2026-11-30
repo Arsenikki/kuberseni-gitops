@@ -48,13 +48,16 @@ data:
         - https://hnrss.org/frontpage
       hacker_news_top: 30
 
-    # AI runs on paseo-apps (antigravity = Gemini on the AI Pro login), like resepti.
+    # AI runs on paseo-apps via agy-muzzle (with AGY_LOCKDOWN=1 on each run).
     models:
-      triage: antigravity/gemini-3.8-flash-low
-      writer: antigravity/gemini-3.8-flash-high
+      triage: agy-muzzle/gemini-3.8-flash
+      writer: agy-muzzle/gemini-3.8-flash
+      triage_thinking: low
+      writer_thinking: high
     paseo:
       host: paseo-apps.paseo-apps.svc.cluster.local
       port: 6767
+      mode: default
 
     delivery:
       obsidian:
