@@ -80,6 +80,15 @@ spec:
                     --stats-one-line --stats 1m --log-level INFO
                   echo "offsite size now:"
                   rclone --config /cache/rclone.conf size gdrive-crypt:coachi-media/backups
+                  # Actual Budget has its own bucket (actual-budget/backups/).
+                  rclone --config /cache/rclone.conf copy \
+                    seaweedfs:actual-budget/backups gdrive-crypt:actual-budget/backups \
+                    --drive-stop-on-upload-limit \
+                    --transfers 4 --checkers 8 \
+                    --drive-chunk-size 64M \
+                    --immutable \
+                    --stats-one-line --stats 1m --log-level INFO
+                  rclone --config /cache/rclone.conf size gdrive-crypt:actual-budget/backups
               env:
                 - name: HOME
                   value: /cache

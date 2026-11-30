@@ -1,0 +1,16 @@
+---
+# Server files (account.sqlite: password hash, Enable Banking credentials) and the
+# budget files. Backed up nightly by backup.yaml (SQLite-consistent copies).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-budget-data
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi

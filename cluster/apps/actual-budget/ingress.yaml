@@ -1,0 +1,34 @@
+---
+# Personal financial data: INTERNAL only (LAN / Tailscale; external-dns/is-public
+# "false") and behind authentik forward-auth. The provider + outpost binding live
+# in cluster/apps/authentik/resources/blueprints/ (app-actual-budget.yaml,
+# embedded-outpost.yaml). Actual's own server password is the second layer.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: actual-budget
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+  annotations:
+    kubernetes.io/tls-acme: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    external-dns/is-public: "false"
+    traefik.ingress.kubernetes.io/router.middlewares: authentik-forward-auth@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: actual.arsenikki.casa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: actual-budget
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - actual.arsenikki.casa
+      secretName: actual-budget-tls

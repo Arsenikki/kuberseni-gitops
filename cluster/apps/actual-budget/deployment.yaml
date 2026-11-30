@@ -1,0 +1,100 @@
+---
+# Actual Budget sync server. Holds personal financial data: internal-only ingress
+# behind authentik, locked-down NetworkPolicy (networkpolicy.yaml), nightly backup.
+# SQLite is single-writer, so exactly one replica and Recreate on rollout.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: actual-budget
+  namespace: actual-budget
+  labels:
+    app: actual-budget
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: actual-budget
+  template:
+    metadata:
+      labels:
+        app: actual-budget
+        app.kubernetes.io/part-of: actual-budget
+    spec:
+      # Never calls the Kubernetes API — don't mount a SA token.
+      automountServiceAccountToken: false
+      # The image creates user `actual` (1001:1001) but has no USER directive.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      priorityClassName: kuberseni-low
+      containers:
+        - name: actual-budget
+          image: docker.io/actualbudget/actual-server:26.11.0
+          ports:
+            - name: http
+              containerPort: 5006
+          env:
+            - name: ACTUAL_DATA_DIR
+              value: /data
+            - name: ACTUAL_PORT
+              value: "5006"
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: actual-budget-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: actual-budget
+  namespace: actual-budget
+  labels:
+    app: actual-budget
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  type: ClusterIP
+  selector:
+    app: actual-budget
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

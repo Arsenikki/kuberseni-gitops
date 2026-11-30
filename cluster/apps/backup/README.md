@@ -12,7 +12,8 @@ pg_dump ─► SeaweedFS S3 (Tier 1) ─► rclone copy + crypt ─► Google Dr
 
 The job recursively mirrors the whole `coachi-media/backups/` prefix, so any app
 that drops a dump there (coachi today; untappi / etcd-snapshot next) is replicated
-offsite automatically — no change to this job is ever needed.
+offsite automatically. Apps with their own bucket are listed explicitly in the
+job: `actual-budget/backups/` (Actual Budget data archives).
 
 ## Why this shape
 
