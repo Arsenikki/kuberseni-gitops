@@ -20,7 +20,16 @@ const T212_URL = process.env.TRADING212_URL ?? "https://live.trading212.com/api/
 const T212_ACCOUNT = "Trading 212";
 const DEBUG = process.env.DEBUG === "1" || process.env.LOG_LEVEL === "debug";
 
-const log = (msg) => console.log(`[actual-budget-sync] ${msg}`);
+// @actual-app/api writes its own debug output to the console, including whole
+// transactions (payees, amounts, notes) and raw bank-sync data with balances. Pod
+// logs go to Loki, so silence every console method unless DEBUG is set, and write
+// this job's own (amount-free) lines straight to stdout.
+if (!DEBUG) {
+  for (const method of ["log", "info", "debug", "warn", "error", "trace", "dir", "table"]) {
+    console[method] = () => {};
+  }
+}
+const log = (msg) => process.stdout.write(`[actual-budget-sync] ${msg}\n`);
 const debug = (msg) => DEBUG && log(`debug: ${msg}`);
 
 async function fetchTrading212Summary(auth) {

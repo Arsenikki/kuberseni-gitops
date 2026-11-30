@@ -59,6 +59,9 @@ has 0 or more than 1), then:
 
 If bank sync fails, the Trading 212 step still runs and the job exits non-zero.
 Amounts are never logged unless `DEBUG=1` is set on the container; secrets never.
+`-app/api` prints whole transactions and raw bank data to the console, so the
+job silences all `console` output unless `DEBUG=1` (pod logs go to Loki). Only use
+`DEBUG=1` for a one-off manual run.
 
 Keep `@actual-app/api` in `sync/package.json` on the same version as the
 `actual-server` image in `deployment.yaml` when Renovate bumps either.
