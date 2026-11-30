@@ -22,7 +22,7 @@ for automated bank sync through its **Enable Banking** integration.
 | File | What |
 | --- | --- |
 | `deployment.yaml` | Deployment + ClusterIP Service (80 → 5006) |
-| `pvc.yaml` | 5Gi Longhorn PVC mounted at `/data` |
+| `pvc.yaml` | 1Gi Longhorn PVC mounted at `/data` (Actual's data is a few MB) |
 | `ingress.yaml` | `actual.arsenikki.casa`, authentik forward-auth |
 | `networkpolicy.yaml` | server + backup isolation |
 | `externalsecret.yaml` | SeaweedFS S3 creds (1Password `seaweedfs-s3`) for the backup |
