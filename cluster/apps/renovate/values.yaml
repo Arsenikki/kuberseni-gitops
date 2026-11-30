@@ -18,11 +18,13 @@ renovate:
   # (see externalsecret.yaml). The chart pulls mendRnvLicenseKey /
   # mendRnvGithubAppId / mendRnvGithubAppKey from it.
   existingSecret: "renovate-ce"
-  # Blast-radius guard: only ever act on these repos (defence-in-depth on top of
-  # installing the GitHub App on exactly these repos; a repo must be in both).
-  # Comma-separated, no spaces. paseo-homelab: Renovate bumps the agy-acp-muzzle
-  # pin (version + SHA256) in its Dockerfile, from that repo's own renovate.json.
-  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab"
+  # Blast-radius guard: only ever act on these repos. The GitHub App is
+  # installed on more (codex, daily-digests, flock, nixos-homelab are left out
+  # on purpose); a repo must be in both. Keep it at 10 or fewer (licence).
+  # Comma-separated, no spaces. The app/tool repos extend the shared preset
+  # .github/renovate/app.json5 from their own renovate.json; paseo-homelab's
+  # also bumps the agy-acp-muzzle pin (version + SHA256) in its Dockerfile.
+  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab,Arsenikki/jeeves,Arsenikki/digests,Arsenikki/resepti,Arsenikki/coachi,Arsenikki/agy-acp-muzzle,Arsenikki/paseo-jeeves-plugin,Arsenikki/send-it"
   mendRnvSyncOnStartup: "true"
   # Hourly full scan (CE default) — matches the hosted app's cadence.
   mendRnvCronJobSchedulerAll: "0 * * * *"
