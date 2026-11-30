@@ -15,6 +15,23 @@ config:
   JEEVES_AUDIT_MODE: digest
   # Always audit kuberseni-gitops (where parallel sessions collide most). Read-only.
   JEEVES_AUDIT_REPOS: Arsenikki/kuberseni-gitops
+  # Agent routing, explicit (2026-11-30, owner): every phase runs Gemini 4 Hydrogen
+  # through agy-acp-muzzle on paseo-jeeves. Nothing is inherited from the chart
+  # defaults or the board project setting. claude stays in the allow-list only as
+  # the code's fail-safe fallback.
+  JEEVES_AGENT_PROVIDERS: claude,gemini
+  JEEVES_PLAN_PROVIDER: gemini
+  JEEVES_PLAN_MODEL: gemini-4-hydrogen
+  JEEVES_PLAN_THINKING: medium
+  JEEVES_CODE_PROVIDER: gemini
+  JEEVES_CODE_MODEL: gemini-4-hydrogen
+  JEEVES_CODE_THINKING: high
+  JEEVES_VERIFY_PROVIDER: gemini
+  JEEVES_VERIFY_MODEL: gemini-4-hydrogen
+  JEEVES_VERIFY_THINKING: medium
+  JEEVES_AUDIT_PROVIDER: gemini
+  JEEVES_AUDIT_MODEL: gemini-4-hydrogen
+  JEEVES_AUDIT_THINKING: medium
 
 services:
   # Off worker-02: these shell out to the Node `paseo` CLI, which took 14-30s to
@@ -30,3 +47,20 @@ services:
                   values: [worker-02]
   agentRunner:
     affinity: *avoidWorker02
+
+# PR-review advisors, explicit and Gemini-only (replaces the chart's files/advisors.yaml;
+# needs a jeeves chart with the values override, Arsenikki/jeeves#317, and is ignored
+# before that). Same kinds/triggers as the chart default; no second opinion.
+advisors:
+  - kind: review
+    trigger: always
+    blocking: true
+    provider: gemini
+    model: gemini-4-hydrogen
+    thinking: high
+  - kind: security
+    trigger: 'paths:["internal/github/**", "internal/ghapp/**", "internal/paseo/**", "internal/config/**", "internal/svc/**", "internal/services/intake/**", "internal/services/autonomygate/**", "internal/board/server*.go", "**/*auth*.go", "**/*token*.go", "**/*secret*.go", "**/*exec*.go", "deploy/**", ".github/**", "**/Dockerfile*", "**/*.Dockerfile"]'
+    blocking: true
+    provider: gemini
+    model: gemini-4-hydrogen
+    thinking: high
