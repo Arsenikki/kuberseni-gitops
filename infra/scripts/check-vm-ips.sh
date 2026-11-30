@@ -26,21 +26,21 @@ for vm_id in 1001 1002 1003 2001; do
   vm_info=$(auth_config | curl -sk -K - \
     "$PVE_API/cluster/resources?type=vm" | \
     jq -r ".data[] | select(.vmid == $vm_id)")
-  
+
   name=$(echo "$vm_info" | jq -r '.name')
   node=$(echo "$vm_info" | jq -r '.node')
   state=$(echo "$vm_info" | jq -r '.status')
-  
+
   echo "[$vm_id] $name"
   echo "  Node: $node"
   echo "  State: $state"
-  
+
   if [ "$state" = "running" ]; then
     # Try to get IP from qemu-guest-agent
     ip=$(auth_config | curl -sk -K - \
       "$PVE_API/nodes/$node/qemu/$vm_id/agent/network-get-interfaces" 2>/dev/null | \
       jq -r '.data.result[]? | select(.name == "eth0") | .["ip-addresses"][]? | select(.["ip-address-type"] == "ipv4") | .["ip-address"]' 2>/dev/null || true)
-    
+
     if [ -n "$ip" ] && [ "$ip" != "127.0.0.1" ]; then
       echo "  IP: $ip"
     else

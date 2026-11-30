@@ -40,7 +40,7 @@ provider "opnsense" {
   uri            = "https://192.168.1.1"
   api_key        = var.opnsense_api_key
   api_secret     = var.opnsense_api_secret
-  allow_insecure = true  # OPNSense uses self-signed cert
+  allow_insecure = true # OPNSense uses self-signed cert
 }
 
 # Generic REST client against the same OPNSense API, for settings the opnsense

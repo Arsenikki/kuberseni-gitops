@@ -62,5 +62,3 @@ variable "proxmox_ssh_private_key_path" {
   type        = string
   default     = "~/.ssh/arsenikki"
 }
-
-

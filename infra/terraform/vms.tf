@@ -8,9 +8,9 @@ locals {
     # (host mgmt + OPNSense LAN gateway live here). Previously vmbr2, which reached the LAN
     # only THROUGH OPNSense's internal net1<->net2 bridge — fragile, broke cross-node
     # routing and made the API VIP unreachable when it failed over to cp-01.
-    control-plane-01 = { proxmox_node = "router",  network_bridge = "vmbr1", vm_id = 1001, cores = 2,  memory = 6144,  disk_size = 50,  ip = "192.168.1.41", mac = "BC:24:11:75:55:EB", usb_zigbee = "1a86:55d4", machine_type = "q35" }
-    control-plane-02 = { proxmox_node = "minipc",  network_bridge = "vmbr0", vm_id = 1002, cores = 2,  memory = 6144,  disk_size = 50,  ip = "192.168.1.42", mac = "BC:24:11:E5:85:2F", usb_zigbee = null,          machine_type = "q35" }
-    control-plane-03 = { proxmox_node = "nas",     network_bridge = "vmbr0", vm_id = 1003, cores = 2,  memory = 6144,  disk_size = 50,  ip = "192.168.1.43", mac = "BC:24:11:70:E7:4E", usb_zigbee = null,          machine_type = "q35" }
+    control-plane-01 = { proxmox_node = "router", network_bridge = "vmbr1", vm_id = 1001, cores = 2, memory = 6144, disk_size = 50, ip = "192.168.1.41", mac = "BC:24:11:75:55:EB", usb_zigbee = "1a86:55d4", machine_type = "q35" }
+    control-plane-02 = { proxmox_node = "minipc", network_bridge = "vmbr0", vm_id = 1002, cores = 2, memory = 6144, disk_size = 50, ip = "192.168.1.42", mac = "BC:24:11:E5:85:2F", usb_zigbee = null, machine_type = "q35" }
+    control-plane-03 = { proxmox_node = "nas", network_bridge = "vmbr0", vm_id = 1003, cores = 2, memory = 6144, disk_size = 50, ip = "192.168.1.43", mac = "BC:24:11:70:E7:4E", usb_zigbee = null, machine_type = "q35" }
   }
 
   worker_vms = {
@@ -33,7 +33,7 @@ locals {
     # threads, so worker-02 can carry a real share of pods instead of worker-01 alone.
     # 14 GiB RAM unchanged: nas has 32 GiB (TrueNAS 8 + cp-03 6 + worker-02 14 = 28)
     # and runs ~1 GiB free — RAM, not CPU, is the limit until a 2x32 GiB upgrade.
-    worker-02 = { proxmox_node = "nas",    network_bridge = "vmbr0", vm_id = 2002, cores = 8,  memory = 14336, disk_size = 50, extra_disk_size = 130, ip = "192.168.1.45", mac = "BC:24:11:EE:72:F2", machine_type = "q35", gpu_mapping = null }
+    worker-02 = { proxmox_node = "nas", network_bridge = "vmbr0", vm_id = 2002, cores = 8, memory = 14336, disk_size = 50, extra_disk_size = 130, ip = "192.168.1.45", mac = "BC:24:11:EE:72:F2", machine_type = "q35", gpu_mapping = null }
   }
 
   # Proxmox cpuunits = relative CPU weight between VMs on the same host (PVE default
@@ -101,10 +101,10 @@ resource "proxmox_virtual_environment_vm" "controlplane" {
   node_name       = each.value.proxmox_node
   vm_id           = each.value.vm_id
   stop_on_destroy = true
-  bios            = "ovmf"  # UEFI — required per Talos Proxmox guide
+  bios            = "ovmf" # UEFI — required per Talos Proxmox guide
   machine         = each.value.machine_type != "" ? each.value.machine_type : null
-  scsi_hardware   = "virtio-scsi-single"  # required for iothread per disk
-  tags            = ["critical"]          # ProxmoxVMDown alerts only on `critical`-tagged VMs
+  scsi_hardware   = "virtio-scsi-single" # required for iothread per disk
+  tags            = ["critical"]         # ProxmoxVMDown alerts only on `critical`-tagged VMs
 
   agent {
     enabled = true
@@ -130,7 +130,7 @@ resource "proxmox_virtual_environment_vm" "controlplane" {
   }
 
   # Boot from ISO on first install, from disk on all subsequent boots
-  boot_order = ["scsi0", "ide2"]  # disk-first: empty disk falls through to ISO on fresh install, installed disk always boots directly
+  boot_order = ["scsi0", "ide2"] # disk-first: empty disk falls through to ISO on fresh install, installed disk always boots directly
 
   # Blank disk — Talos installer writes here during initial boot
   disk {
@@ -139,7 +139,7 @@ resource "proxmox_virtual_environment_vm" "controlplane" {
     size         = each.value.disk_size
     file_format  = "raw"
     discard      = "on"
-    iothread     = true  # dedicated I/O thread per disk (~40% better throughput)
+    iothread     = true # dedicated I/O thread per disk (~40% better throughput)
   }
 
   cdrom {
@@ -175,7 +175,7 @@ resource "proxmox_virtual_environment_vm" "worker" {
   bios            = "ovmf"
   machine         = each.value.machine_type != "" ? each.value.machine_type : null
   scsi_hardware   = "virtio-scsi-single"
-  tags            = ["critical"]  # ProxmoxVMDown alerts only on `critical`-tagged VMs
+  tags            = ["critical"] # ProxmoxVMDown alerts only on `critical`-tagged VMs
 
   agent {
     enabled = true
@@ -199,7 +199,7 @@ resource "proxmox_virtual_environment_vm" "worker" {
     dedicated = each.value.memory
   }
 
-  boot_order = ["scsi0", "ide2"]  # disk-first: empty disk falls through to ISO on fresh install, installed disk always boots directly
+  boot_order = ["scsi0", "ide2"] # disk-first: empty disk falls through to ISO on fresh install, installed disk always boots directly
 
   disk {
     datastore_id = var.vm_datastore
