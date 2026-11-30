@@ -25,10 +25,12 @@ spec:
 
     # gw (NixOS router, 192.168.1.1) is the LAN's DNS server and serves arsenikki.casa
     # locally. Probed every minute by alloy-metrics (k8s-monitoring extraConfig).
+    # The blackbox exporter labels its series job="integrations/blackbox/<target name>"
+    # (it overrides the scrape job_name), so that is the job to match.
     - name: network
       rules:
         - alert: GatewayDNSDown
-          expr: max(probe_success{job="gw-dns"}) == 0
+          expr: max(probe_success{job="integrations/blackbox/gw"}) == 0
           for: 3m
           labels:
             severity: critical
@@ -39,7 +41,7 @@ spec:
               out public resolvers again with `advertiseRouterDns = false` + nixos:deploy
               (clients pick it up on lease renewal or reconnect).
         - alert: GatewayDNSProbeMissing
-          expr: absent(probe_success{job="gw-dns"})
+          expr: absent(probe_success{job="integrations/blackbox/gw"})
           for: 15m
           labels:
             severity: warning
