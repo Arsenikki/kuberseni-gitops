@@ -1,0 +1,110 @@
+---
+# Daily sync into Actual Budget (code: sync/, shipped as the ConfigMap
+# actual-budget-sync by kustomization.yaml):
+#   1. trigger bank sync for every linked account (Synci via SimpleFIN), so
+#      transactions are fresh before the 06:30 digest without opening Actual;
+#   2. set the off-budget "Trading 212" account to the Trading 212 account value,
+#      with at most one balance-adjustment transaction per day (re-runs update it).
+# Talks to the server through the Service (NetworkPolicy actual-budget-sync-isolation),
+# not the PVC, so no podAffinity is needed.
+#
+# npm deps are pinned by sync/package-lock.json and installed at start into an
+# emptyDir. --ignore-scripts: better-sqlite3 ships N-API prebuilds (glibc, hence
+# node:*-slim, not alpine) but npm would still try a node-gyp build without a compiler.
+#
+# Manual run: see README.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: actual-budget-sync
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  schedule: "30 5 * * *"
+  timeZone: Europe/London
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: actual-budget-sync
+            app.kubernetes.io/part-of: actual-budget
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          priorityClassName: kuberseni-low
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: node:22.23.5-slim
+              command: ["/bin/sh", "-eu", "-c"]
+              args:
+                - |
+                  cp /app/* /work/
+                  cd /work
+                  npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=warn --cache /tmp/.npm
+                  exec node /work/sync.mjs
+              env:
+                - name: ACTUAL_SERVER_URL
+                  value: http://actual-budget.actual-budget.svc.cluster.local
+                - name: ACTUAL_DATA_DIR
+                  value: /data
+                - name: SECRETS_DIR
+                  value: /secrets
+                - name: HOME
+                  value: /tmp
+                - name: TZ
+                  value: Europe/London
+                - name: NPM_CONFIG_UPDATE_NOTIFIER
+                  value: "false"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: code
+                  mountPath: /app
+                  readOnly: true
+                - name: secrets
+                  mountPath: /secrets
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                - name: data
+                  mountPath: /data
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+          volumes:
+            - name: code
+              configMap:
+                name: actual-budget-sync
+            - name: secrets
+              secret:
+                secretName: actual-budget-sync
+            - name: work
+              emptyDir: {}
+            - name: data
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

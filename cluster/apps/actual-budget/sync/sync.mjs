@@ -1,0 +1,139 @@
+// actual-budget-sync (CronJob, see ../sync.yaml):
+//   1. trigger Actual's bank sync for every linked account (Synci / SimpleFIN);
+//   2. set the off-budget "Trading 212" account to the Trading 212 account value
+//      with at most one balance-adjustment transaction per day (idempotent).
+// Secrets come from /secrets (ExternalSecret actual-budget-sync). Never log them;
+// amounts are only logged with DEBUG=1 or LOG_LEVEL=debug.
+import * as api from "@actual-app/api";
+import {
+  balanceImportedId,
+  localDate,
+  planBalanceAdjustment,
+  readSecret,
+  trading212AuthHeader,
+} from "./lib.mjs";
+
+const SERVER_URL = process.env.ACTUAL_SERVER_URL ?? "http://actual-budget.actual-budget.svc.cluster.local";
+const DATA_DIR = process.env.ACTUAL_DATA_DIR ?? "/data";
+const SECRETS_DIR = process.env.SECRETS_DIR ?? "/secrets";
+const T212_URL = process.env.TRADING212_URL ?? "https://live.trading212.com/api/v0/equity/account/summary";
+const T212_ACCOUNT = "Trading 212";
+const DEBUG = process.env.DEBUG === "1" || process.env.LOG_LEVEL === "debug";
+
+const log = (msg) => console.log(`[actual-budget-sync] ${msg}`);
+const debug = (msg) => DEBUG && log(`debug: ${msg}`);
+
+async function fetchTrading212Summary(auth) {
+  const res = await fetch(T212_URL, {
+    headers: { Authorization: auth, Accept: "application/json" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Trading 212 API returned HTTP ${res.status}`);
+  const summary = await res.json();
+  if (typeof summary.totalValue !== "number") throw new Error("Trading 212 response has no numeric totalValue");
+  return summary;
+}
+
+async function bankSync() {
+  try {
+    const res = await api.runBankSync();
+    log(
+      `bank sync done: ${res.updatedAccounts.length} account(s) synced, ` +
+        `${res.newTransactions.length} new and ${res.matchedTransactions.length} matched transaction(s)`,
+    );
+    return true;
+  } catch (err) {
+    // runBankSync throws on the first account error; keep going so the
+    // brokerage update still runs, and fail the job at the end.
+    log(`bank sync FAILED: ${err.message}`);
+    return false;
+  }
+}
+
+async function syncTrading212(auth) {
+  const summary = await fetchTrading212Summary(auth);
+  const target = api.utils.amountToInteger(summary.totalValue);
+  debug(`Trading 212 totalValue ${summary.totalValue} ${summary.currency}`);
+
+  let account = (await api.getAccounts()).find((a) => !a.closed && a.name === T212_ACCOUNT);
+  if (!account) {
+    const id = await api.createAccount({ name: T212_ACCOUNT, offbudget: true }, 0);
+    account = { id, name: T212_ACCOUNT };
+    log(`created off-budget account "${T212_ACCOUNT}"`);
+  }
+
+  const today = localDate();
+  const importedId = balanceImportedId(today);
+  const existing = (await api.getTransactions(account.id, today, today)).find((t) => t.imported_id === importedId);
+  const current = await api.getAccountBalance(account.id);
+  debug(`current balance ${current}, target ${target}, existing adjustment ${existing?.amount ?? "none"}`);
+
+  const plan = planBalanceAdjustment({ current, target, existing });
+  switch (plan.action) {
+    case "add":
+      await api.addTransactions(account.id, [
+        {
+          date: today,
+          amount: plan.amount,
+          payee_name: T212_ACCOUNT,
+          notes: "Daily balance sync",
+          imported_id: importedId,
+          cleared: true,
+        },
+      ]);
+      break;
+    case "update":
+      await api.updateTransaction(plan.id, { amount: plan.amount });
+      break;
+    case "delete":
+      await api.deleteTransaction(plan.id);
+      break;
+  }
+  log(`Trading 212: ${plan.action === "none" ? "already up to date" : `${plan.action} adjustment for ${today}`}`);
+}
+
+async function main() {
+  const password = await readSecret(`${SECRETS_DIR}/password`);
+  const t212Key = await readSecret(`${SECRETS_DIR}/trading212-api-key`);
+  const t212Secret = await readSecret(`${SECRETS_DIR}/trading212-api-secret`);
+  if (!password) throw new Error("secret 'password' is missing");
+  const t212Auth = trading212AuthHeader(t212Key, t212Secret);
+  log(`Trading 212 auth: ${t212Secret ? "key + secret (Basic)" : "legacy API key"}`);
+
+  await api.init({ dataDir: DATA_DIR, serverURL: SERVER_URL, password });
+  let ok = true;
+  try {
+    // A fresh data dir only knows the server's budgets; dedupe in case a local copy shows up too.
+    const budgets = [...new Map((await api.getBudgets()).map((b) => [b.groupId, b])).values()];
+    if (budgets.length !== 1) {
+      throw new Error(`expected exactly 1 budget on the server, found ${budgets.length}`);
+    }
+    await api.downloadBudget(budgets[0].groupId);
+    log("budget downloaded");
+
+    ok = (await bankSync()) && ok;
+
+    try {
+      await syncTrading212(t212Auth);
+    } catch (err) {
+      log(`Trading 212 FAILED: ${err.message}`);
+      ok = false;
+    }
+
+    await api.sync();
+  } finally {
+    await api.shutdown();
+  }
+  return ok;
+}
+
+main().then(
+  (ok) => {
+    log(ok ? "done" : "finished with errors");
+    process.exit(ok ? 0 : 1);
+  },
+  (err) => {
+    log(`FAILED: ${err.message}`);
+    process.exit(1);
+  },
+);
