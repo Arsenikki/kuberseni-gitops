@@ -9,7 +9,7 @@ locals {
   proxmox_nodes_acme = {
     router = { ip = "192.168.1.10", hostname = "router.proxmox.arsenikki.casa" }
     minipc = { ip = "192.168.1.11", hostname = "minipc.proxmox.arsenikki.casa" }
-    nas    = { ip = "192.168.1.12", hostname = "nas.proxmox.arsenikki.casa" }
+    nas    = { ip = "192.168.1.12", hostname = "nas.proxmox.arsenikki.casa"    }
   }
 }
 
