@@ -1,8 +1,9 @@
 # coachi
 
 Personal fitness coaching / workout & health tracking app. Log workouts, track
-progress (e1RM, calisthenics hold PRs, pace/volume trends), and get AI coaching
-— interactive and scheduled — with **Paseo as the single surface to Claude + MCP**.
+progress (e1RM, calisthenics hold PRs, pace/volume trends), and get interactive AI
+coaching with **Paseo as the single surface to Claude + MCP** (the coaching
+scheduler is off with `SCHEDULE_ENABLED: "false"`).
 
 Source: <https://github.com/Arsenikki/coachi> (Go API + embedded React PWA).
 
@@ -35,7 +36,7 @@ the `onepassword` ClusterSecretStore. **Create the item before first sync:**
 | `postgres_password`       | DB password (db + api + mcp). |
 | `claude_code_oauth_token` | Claude credential for the agents — **same one jeeves uses**; copy it. |
 | `freddy_token`            | Permanent Freddy token (the `/mcp/<token>` tail from freddy.coach). Empty ⇒ no Apple Health. |
-| `telegram_bot_token`      | BotFather token for scheduled-coaching delivery. **Rotate the previously-leaked token.** Empty ⇒ no Telegram. |
+| `telegram_bot_token`      | BotFather token for Telegram delivery (unused while the scheduler is off with `SCHEDULE_ENABLED: "false"`). **Rotate the previously-leaked token.** Empty ⇒ no Telegram. |
 | `telegram_chat_id`        | Target chat/group id. |
 
 ## Images (GHCR, built by coachi CI)
