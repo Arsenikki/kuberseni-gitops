@@ -13,7 +13,7 @@ Source: <https://github.com/Arsenikki/coachi> (Go API + embedded React PWA).
 | `coachi-postgres`  | StatefulSet | Postgres 16 (workouts, health, coaching, conversations). Longhorn PVC. |
 | `coachi-mcp`       | Deployment  | coachi MCP server — agents read workouts/progress + `save_feedback`/`save_health_snapshot`. |
 | `coachi-paseo`     | StatefulSet | Self-hosted Paseo daemon running the Claude coaching agents (image `coachi-paseo`, workspace baked in). Longhorn PVC for `/data/paseo`. |
-| `coachi-api`       | Deployment  | API + PWA. Drives the daemon over TCP `coachi-paseo:6767`; runs the scheduler (daily readiness / weekly review → Telegram). Fronted by the ingress. |
+| `coachi-api`       | Deployment  | API + PWA. Drives the daemon over TCP `coachi-paseo:6767`; coaching scheduler disabled (`SCHEDULE_ENABLED: "false"`). Fronted by the Authentik-protected ingress. |
 
 ```
 PWA ──▶ coachi-api ──drives──▶ coachi-paseo (Claude agents)
@@ -57,10 +57,13 @@ pattern as captain-core). No need to make the GHCR packages public.
 
 ## Security — internet exposure
 
-`ingress.yaml` is **internal by default** (`external-dns/is-public: "false"`) —
-this app holds personal health data. Before exposing it publicly, add auth
-(authentik forward-auth middleware — commented in the ingress — or Tailscale
-ingress). Don't ship it unauthenticated.
+`ingress.yaml` is **internal by default** (`external-dns/is-public: "false"`)
+and protected by Authentik forward-auth
+(`traefik.ingress.kubernetes.io/router.middlewares: authentik-forward-auth@kubernetescrd`,
+configured via `cluster/apps/authentik/resources/blueprints/app-coachi.yaml` and
+bound in `embedded-outpost.yaml`). In-cluster Service callers (such as
+`/api/health/*` ingest) connect directly to `coachi-api` and do not traverse
+the ingress.
 
 ## Deploy
 
@@ -69,6 +72,6 @@ ingress). Don't ship it unauthenticated.
 3. Merge this directory + `cluster/argocd/apps/coachi.yaml` to `main` (PR only).
    ArgoCD syncs; `CreateNamespace=true`.
 4. Verify: `kubectl -n coachi get pods` all Ready; open `https://coachi.arsenikki.casa`
-   (from LAN/Tailscale); log a set; ask the coach; check a scheduled run lands in Telegram.
+   (from LAN/Tailscale), sign in via Authentik, and log a set.
 
 > ArgoCD self-heals — don't hand-fix drift, commit it (see repo CLAUDE.md).
