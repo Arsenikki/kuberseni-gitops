@@ -13,7 +13,7 @@ spec:
   sources:
     - repoURL: https://intel.github.io/helm-charts
       chart: intel-device-plugins-operator
-      targetRevision: 0.37.1
+      targetRevision: 0.37.2
       helm:
         valueFiles:
           - $values/cluster/apps/intel-device-plugins-operator/values.yaml
