@@ -1,6 +1,7 @@
 ---
 # Non-secret runtime config shared by the resepti services. Secrets (Postgres
-# password, Claude token, S3 creds) come from the ExternalSecret `resepti-secrets`.
+# password, Claude token, Paseo password, S3 creds, sync token) come from the
+# ExternalSecret `resepti-secrets`.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -22,13 +23,10 @@ data:
   # In-cluster URL of the resepti MCP server, interpolated into the workspace
   # .mcp.json by the agent process running on the daemon.
   RESEPTI_MCP_URL: "http://resepti-mcp:9090"
-  # Agents run on AI-Pro/Gemini via paseo-apps' agy-muzzle provider (open mode with
-  # resepti MCP + AGY_ACP_MUZZLE_DISABLED_TOOLS blocking shell/edit/write/search_web).
-  IMPORT_PROVIDER: "agy-muzzle/gemini-3.8-flash"
-  IMPORT_EFFORT: "high"
+  # Cooking assistant runs on AI-Pro/Gemini via paseo-apps' agy-muzzle provider (open mode
+  # with resepti MCP + AGY_ACP_MUZZLE_DISABLED_TOOLS blocking shell/edit/write/search_web).
   ASSISTANT_PROVIDER: "agy-muzzle/gemini-3.8-flash"
   ASSISTANT_EFFORT: "low"
-  IMPORT_MODE: "yolo"
   ASSISTANT_MODE: "yolo"
   # SeaweedFS/S3 media storage (recipe photos).
   S3_ENDPOINT: "seaweedfs-s3.monitoring:8333"

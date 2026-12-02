@@ -1,6 +1,6 @@
 ---
-# resepti MCP server — the Paseo recipe agents read/write the cookbook here. Runs
-# the same resepti image as the API, with the `mcp` command.
+# resepti MCP server — the Paseo cooking assistant reads the cookbook here
+# (read-only). Runs the same resepti image as the API, with the `mcp` command.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,7 +34,7 @@ spec:
             - "until pg_isready -h resepti-postgres -U resepti -d resepti; do echo waiting for db; sleep 2; done"
       containers:
         - name: mcp
-          image: ghcr.io/arsenikki/resepti:0.1.8
+          image: ghcr.io/arsenikki/resepti:0.2.1
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/resepti", "mcp"]
           env:
