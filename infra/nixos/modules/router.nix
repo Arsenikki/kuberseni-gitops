@@ -118,6 +118,15 @@ in
           "8.8.8.8"
         ];
       };
+      advertiseRouterDns = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Hand out the router (Unbound) as clients' DNS server instead of dhcp.dnsServers,
+          so they see localDns. Unbound still forwards everything else to dhcp.dnsServers.
+          Reservations with their own dnsServers keep them.
+        '';
+      };
       # Kea's default is 4000s; clients renew at half of it. Android schedules that
       # renewal as a wakeup alarm, which woke the Formovie projector every ~33 min.
       leaseTime = mkOption {
@@ -172,6 +181,33 @@ in
         }
       );
       default = [ ];
+    };
+
+    localDns = {
+      domain = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "arsenikki.casa";
+        description = ''
+          Domain Unbound answers itself instead of forwarding: every name under it
+          resolves to `wildcard`, except the names in `hosts`. Lets the LAN resolve its
+          own services without the internet, and without them being in public DNS.
+        '';
+      };
+      wildcard = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "192.168.1.222";
+        description = "IPv4 address every name under `domain` resolves to (the ingress controller).";
+      };
+      hosts = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = {
+          "nas.proxmox.arsenikki.casa" = "192.168.1.12";
+        };
+        description = "Names under `domain` that aren't behind the wildcard: FQDN -> IPv4.";
+      };
     };
 
     tailscale = {
@@ -388,6 +424,16 @@ in
         kea-dhcp4-server.serviceConfig.RuntimeDirectoryMode = "0750";
         prometheus-kea-exporter.serviceConfig.RuntimeDirectoryMode = "0750";
       }
+      {
+        # Unbound is the LAN's DNS (advertiseRouterDns) and serves localDns: always
+        # bring it back, whatever made it exit, and never give up after repeated
+        # failures. Forced because the upstream module sets its own Restart.
+        unbound = {
+          serviceConfig.Restart = lib.mkForce "always";
+          serviceConfig.RestartSec = lib.mkForce 2;
+          startLimitIntervalSec = 0;
+        };
+      }
     ];
 
     # pppd brings up ppp0 and its default route; networkd leaves ppp0 alone.
@@ -431,6 +477,19 @@ in
             "${cfg.lan.subnet} allow"
             "100.64.0.0/10 allow"
           ];
+        }
+        # localDns: a redirect zone answers every name under the domain with the
+        # wildcard address (Unbound has no wildcard local-data otherwise); each host
+        # gets a more specific static zone, which wins over the redirect.
+        // lib.optionalAttrs (cfg.localDns.domain != null) {
+          local-zone = [
+            ''"${cfg.localDns.domain}." redirect''
+          ]
+          ++ lib.mapAttrsToList (name: _: ''"${name}." static'') cfg.localDns.hosts;
+          local-data = [
+            ''"${cfg.localDns.domain}. 300 IN A ${cfg.localDns.wildcard}"''
+          ]
+          ++ lib.mapAttrsToList (name: ip: ''"${name}. 300 IN A ${ip}"'') cfg.localDns.hosts;
         };
         forward-zone = [
           {
@@ -472,7 +531,11 @@ in
               }
               {
                 name = "domain-name-servers";
-                data = lib.concatStringsSep ", " cfg.dhcp.dnsServers;
+                data =
+                  if cfg.dhcp.advertiseRouterDns then
+                    cfg.lan.address
+                  else
+                    lib.concatStringsSep ", " cfg.dhcp.dnsServers;
               }
             ];
             reservations = map (

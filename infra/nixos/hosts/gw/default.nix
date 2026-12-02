@@ -56,6 +56,9 @@ in
       macAddress = "58:9c:fc:10:f1:79";
     };
     dhcp = {
+      # Clients use gw (Unbound) for DNS so they see localDns below; Unbound forwards
+      # the rest to dnsServers. Leases renew within ~3.5 days (7-day lease time).
+      advertiseRouterDns = true;
       # The address plan's dynamic blocks: trusted .100-.149, IoT .180-.199. Must match
       # opnsense.tf until the switchover (scripts/check-reservations.py checks it).
       pool = [
@@ -72,6 +75,23 @@ in
         else
           r
       ) (lib.importJSON ./dhcp-reservations.json);
+    };
+    # arsenikki.casa answered locally: every ingress is behind Traefik's LoadBalancer IP,
+    # so one wildcard covers them, plus the hosts that aren't behind Traefik. The LAN
+    # (and the tailnet, once it uses gw for this domain) resolves its own services
+    # without the internet, and they no longer need to be in public DNS.
+    localDns = {
+      domain = "arsenikki.casa";
+      wildcard = "192.168.1.222";
+      hosts = {
+        "router.proxmox.arsenikki.casa" = "192.168.1.10";
+        "minipc.proxmox.arsenikki.casa" = "192.168.1.11";
+        "nas.proxmox.arsenikki.casa" = "192.168.1.12";
+        "truenas.arsenikki.casa" = "192.168.1.2";
+        "gw.arsenikki.casa" = "192.168.1.1";
+        # Old name for the router, still in bookmarks.
+        "opnsense.arsenikki.casa" = "192.168.1.1";
+      };
     };
     # OPNSense had no port forwards (checked in its config.xml, 2026-11-15).
     portForwards = [ ];
