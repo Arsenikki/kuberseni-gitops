@@ -178,6 +178,14 @@ spec:
               value: /workspaces/go
             - name: GOCACHE
               value: /workspaces/go-cache
+            # Offload worktrees (incl. node_modules/.venv) and mise toolchains (~1.1G)
+            # from the 5-6Gi /data/paseo volume onto the 50Gi /workspaces PVC.
+            - name: PASEO_WORKTREES_ROOT
+              value: /workspaces/worktrees
+            - name: MISE_DATA_DIR
+              value: /workspaces/mise
+            - name: MISE_STATE_DIR
+              value: /workspaces/mise/state
             # Keep one agent's go test / golangci-lint from eating the whole CPU limit while
             # other agents run (2026-11-22: 3 parallel code agents were CPU-throttled 43-58%).
             - name: GOMAXPROCS
