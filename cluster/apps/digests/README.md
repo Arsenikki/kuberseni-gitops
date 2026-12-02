@@ -18,7 +18,7 @@ Work email is out of scope here. It's summarised on the work laptop by the `/goo
 | `google_token_personal` | token JSON from `digests auth --profile personal` (OAuth app must be "In production", or the refresh token expires after 7 days) |
 | `github_app_id`, `github_app_installation_id`, `github_app_private_key` | GitHub App with Contents read/write, installed on `Arsenikki/daily-digests` only. The job mints a 1-hour token per run. |
 
-The Paseo password comes from `paseo-apps-password` (same as resepti), Telegram from the existing `CasaBot (Telegram)` item, and `ACTUAL_PASSWORD` from the `actual-budget` item (`password` field only via `spec.data`, so Trading 212 keys on the same item are never exposed to `digests`). Gemini quota is your AI Pro plan's, shared with everything else on paseo-apps.
+The Paseo password comes from `paseo-apps-password` (same as resepti), Telegram from the existing `CasaBot (Telegram)` item, `ACTUAL_PASSWORD` from the `actual-budget` item (`password` field only via `spec.data`, so Trading 212 keys on the same item are never exposed to `digests`), and `PARCEL_API_KEY` from the `Parcel` item (`api_key` field only via `spec.data`). Gemini quota is your AI Pro plan's, shared with everything else on paseo-apps.
 
 ## Operations
 
@@ -34,3 +34,4 @@ These values are personal, so the owner fills them in `configmap.yaml`. After ea
 - [ ] **`busy_only_calendars`**: first share the work calendar with the personal Google account as "See only free/busy", then add its address. Check: the note shows "Busy (work)" blocks with times and no titles.
 - [ ] **Turn on Gmail drafts and Google Tasks (`actions.enabled: true`)**: only after the Google Tasks and thread-dedupe improvements ship in `Arsenikki/digests` (merge the Renovate `own-app/digests` PR for that release first), and after about a week of proposed replies and tasks in the notes look right. Check: drafts appear in Gmail Drafts, tasks appear in the "AI suggested" list, and `.digests/state.json` in `daily-digests` stops duplicates.
 - [ ] **Turn on the Actual Budget Money section (`actual.enabled: true`)**: `actual.server_url` and `ACTUAL_PASSWORD` are wired up, with `actual.enabled: false` until the `Arsenikki/digests` release that reads `actual:` is deployed.
+- [ ] **Turn on the Parcel tracking section (`parcel.enabled: true`)**: `parcel.api_base` and `PARCEL_API_KEY` are wired up, with `parcel.enabled: false` until the `Arsenikki/digests` release that reads `parcel:` is deployed.
