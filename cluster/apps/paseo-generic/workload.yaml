@@ -63,7 +63,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch # skip recursive chown when PVC root already matches (fast rolls)
       containers:
         - name: paseo
-          image: ghcr.io/arsenikki/paseo-homelab:0.17.2
+          image: ghcr.io/arsenikki/paseo-homelab:0.17.3
           imagePullPolicy: Always
           env:
             - name: PASEO_HOME
