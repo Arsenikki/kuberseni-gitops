@@ -1,0 +1,125 @@
+---
+# Personal financial data: only Traefik, the actual-budget-sync job, and the digests
+# CronJob may reach the server, and the server may only resolve DNS and make HTTPS
+# calls to the public internet (bank sync via SimpleFIN / Synci). Everything else, in
+# particular paseo-*, jeeves-* and arc-runners, is denied by default. Standard NetworkPolicy,
+# L4 only: no Cilium L7 DNS rules (they make the whole policy invalid and unenforced on this cluster).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: actual-budget-isolation
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  podSelector:
+    matchLabels: { app: actual-budget }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: traefik }
+      ports:
+        - { protocol: TCP, port: 5006 }
+    - from:
+        - podSelector:
+            matchLabels: { app: actual-budget-sync }
+      ports:
+        - { protocol: TCP, port: 5006 }
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: digests }
+          podSelector:
+            matchLabels: { app: digests }
+      ports:
+        - { protocol: TCP, port: 5006 }
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# Backup job: no ingress at all; egress only DNS and the SeaweedFS S3 gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: actual-budget-backup-isolation
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  podSelector:
+    matchLabels: { app: actual-budget-backup }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: seaweedfs
+              app.kubernetes.io/component: s3
+      ports:
+        - { protocol: TCP, port: 8333 }
+---
+# Sync job (sync.yaml): no ingress; egress only DNS, the Actual server, and HTTPS
+# to public IPs (npm registry for `npm ci`, Trading 212 API).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: actual-budget-sync-isolation
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  podSelector:
+    matchLabels: { app: actual-budget-sync }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector:
+            matchLabels: { app: actual-budget }
+      ports:
+        - { protocol: TCP, port: 5006 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - { protocol: TCP, port: 443 }

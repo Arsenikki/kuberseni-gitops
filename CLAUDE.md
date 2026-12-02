@@ -75,6 +75,7 @@ here is a deploy. Past collisions: duplicate fixes for the same problem (#774/#8
 - `op` returns empty in `$(...)` subshells (TTY detection) — fetch secrets by item ID to a temp file instead.
 - **No Cilium L7 proxy on this cluster** — never put an L7 `rules: dns:` block in a `CiliumNetworkPolicy`. It makes the WHOLE policy `Valid=False` and **silently unenforced** (egress isolation gone). Use L4-only DNS (port 53 → kube-dns) + IP `toCIDR`. (Bit `media/qbittorrent` + `monitoring/alloy-jeeves` — unenforced for months before it was caught.)
 - **A new app behind `authentik-forward-auth`** needs more than the ingress middleware: also add an `app-<name>` blueprint **and** its provider binding in `embedded-outpost.yaml` under `cluster/apps/authentik/resources/`, or the host 404s with Authentik "Not Found". Use the existing `app-*.yaml` as templates.
+- **Don't hand-bump our own apps' image tags** (`ghcr.io/arsenikki/{digests,resepti,coachi,coachi-paseo,paseo-homelab}`). Their repos release with semantic-release (`feat:`/`fix:`/`perf:` on main → `vX.Y.Z` tag → image `X.Y.Z`), and Renovate opens one PR per app per release (label `own-app/<app>`, rule in `.github/renovate.json5`). Merging that PR is the deploy; it never auto-merges. If a release has no PR after the next hourly Renovate run, check the Renovate Dashboard issue instead of editing the tag.
 
 ## Handing work to Jeeves (autonomous maintenance)
 

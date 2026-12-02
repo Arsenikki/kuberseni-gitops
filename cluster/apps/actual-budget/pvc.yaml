@@ -1,0 +1,19 @@
+---
+# Server files (account.sqlite: password hash, Enable Banking credentials) and the
+# budget files. Backed up nightly by backup.yaml (SQLite-consistent copies).
+# 1Gi: Actual's data is a few MB of SQLite, and worker-02's Longhorn disk had only
+# ~3 GB of allocation headroom left (2026-11-30), so a 5Gi volume couldn't place its
+# second replica and would run degraded on one copy. Grow it later if needed.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-budget-data
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi

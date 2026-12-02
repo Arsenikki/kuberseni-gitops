@@ -20,6 +20,8 @@
   "rebaseWhen": "conflicted",
   "platformAutomerge": true,
   "osvVulnerabilityAlerts": true,
+  // Label vulnerability-fix PRs so they stand out; Jeeves still reviews them like any other.
+  "vulnerabilityAlerts": { "addLabels": ["security"] },
   // ArgoCD Application manifests reference Helm charts (chart + targetRevision)
   "argocd": {
     "managerFilePatterns": [
@@ -58,6 +60,32 @@
       "description": ["Keep philips-bridge on python 3.12"],
       "matchFileNames": ["cluster/apps/home-automation/philips-bridge/**"],
       "matchPackageNames": ["python"],
+      "enabled": false
+    },
+    // Cluster versions move deliberately, one minor at a time (control planes can't skip a
+    // minor and each Talos release caps the Kubernetes minor it supports), so only patch
+    // updates are proposed. kubectl follows the cluster minor (±1 skew; it drives
+    // infra/scripts/talos-drain-check.sh). Bump both by hand after a cluster upgrade.
+    {
+      "description": ["Kubernetes + kubectl: patch updates only; minors are planned cluster upgrades"],
+      "matchPackageNames": ["kubernetes/kubernetes", "kubectl"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    // Longhorn can't skip a minor version on upgrade (1.11 -> 1.13 is refused), so open one
+    // PR per minor and merge them in order, letting volumes settle in between.
+    {
+      "description": ["Longhorn: one PR per minor version, never skip a minor"],
+      "matchPackageNames": ["longhorn"],
+      "matchDatasources": ["helm"],
+      "separateMultipleMinor": true
+    },
+    // A Postgres major can't start on the old data directory (no pg_upgrade in these
+    // manifests): the pod crash-loops. Majors are a planned dump/restore migration.
+    {
+      "description": ["No Postgres/PostGIS majors: they need a data migration"],
+      "matchPackageNames": ["postgres", "postgis/postgis"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
     // automerge
@@ -123,6 +151,64 @@
       "automerge": false,
       "groupName": "jeeves prod",
       "addLabels": ["jeeves/prod"]
+    },
+    // Our own apps: each repo cuts vX.Y.Z with semantic-release and pushes
+    // ghcr.io/arsenikki/<app>:X.Y.Z (no "v") plus :sha-<gitsha>. Renovate proposes
+    // every release as one PR per app; merging it is the deploy (no automerge),
+    // like jeeves prod above. ghcr has no release timestamps (as for ARC/Jeeves),
+    // and we cut these releases ourselves, so no 3-day wait.
+    //
+    // Versioning: Renovate's default docker versioning reads the "-10" in the old
+    // paseo-homelab tag 0.15.4-10 as a compatibility suffix and only proposes tags
+    // with the same suffix, so it would never offer the first plain 0.15.5. This
+    // regex reads the -N as an optional build number instead (0.15.4-10 sorts as
+    // 0.15.4.10, below 0.15.5 / 0.16.0 / 1.0.0), and allowedVersions only ever
+    // proposes a plain X.Y.Z: never sha-*, latest or an old -N build.
+    {
+      "description": ["Own apps: propose every release at once, a human merges (= deploys) it"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "ghcr.io/arsenikki/digests",
+        "ghcr.io/arsenikki/resepti",
+        "ghcr.io/arsenikki/coachi",
+        "ghcr.io/arsenikki/coachi-*",
+        "ghcr.io/arsenikki/paseo-homelab"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-(?<build>\\d+))?$",
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
+      "minimumReleaseAge": null,
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "automerge": false,
+      // One PR with the newest release, even when it is a major (no separate
+      // major + minor PRs for the same app).
+      "separateMajorMinor": false
+    },
+    // One PR per app: every workload of an app moves in the same PR.
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/arsenikki/digests"],
+      "groupName": "digests",
+      "addLabels": ["own-app/digests"]
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/arsenikki/resepti"],
+      "groupName": "resepti",
+      "addLabels": ["own-app/resepti"]
+    },
+    {
+      // coachi api/mcp + coachi-paseo (and any other coachi-* image) share a release.
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/arsenikki/coachi", "ghcr.io/arsenikki/coachi-*"],
+      "groupName": "coachi",
+      "addLabels": ["own-app/coachi"]
+    },
+    {
+      // paseo-apps, paseo-generic and paseo-jeeves: merging restarts all three daemons.
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/arsenikki/paseo-homelab"],
+      "groupName": "paseo-homelab",
+      "addLabels": ["own-app/paseo-homelab"]
     },
     // commit message topics
     {

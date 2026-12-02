@@ -1,10 +1,8 @@
 ---
-# coachi serves personal health data — do NOT expose it publicly unauthenticated.
-# This ingress is intentionally INTERNAL (external-dns/is-public not set), so the
-# record is reachable over the LAN / Tailscale only. Before making it public,
-# put an auth layer in front — uncomment the Traefik forward-auth middleware
-# below (authentik) and set the correct middleware name, or front it with
-# Tailscale ingress. See README.md.
+# coachi web UI. Protected by Authentik forward-auth (Traefik middleware) and
+# kept internal (external-dns/is-public: "false"), reachable over LAN/Tailscale.
+# In-cluster Service callers (e.g. /api/health/* ingest) do not traverse this
+# ingress. See README.md.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -15,11 +13,10 @@ metadata:
   annotations:
     kubernetes.io/tls-acme: "true"
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    # Keep internal. To publish, set this "true" AND add auth (below) first.
+    # Keep internal by default. To publish, set "true" (auth still enforced).
     external-dns/is-public: "false"
-    # Require login before reaching coachi (authentik forward-auth). Adjust the
-    # namespace/name to your deployed middleware, then uncomment:
-    # traefik.ingress.kubernetes.io/router.middlewares: authentik-forward-auth@kubernetescrd
+    # Require Authentik login before reaching coachi.
+    traefik.ingress.kubernetes.io/router.middlewares: authentik-forward-auth@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:

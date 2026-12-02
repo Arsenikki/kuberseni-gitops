@@ -1,0 +1,13 @@
+{
+  "name": "actual-budget-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily bank sync + Trading 212 balance for Actual Budget (CronJob actual-budget-sync)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@actual-app/api": "26.11.0"
+  }
+}

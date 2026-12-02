@@ -1,0 +1,172 @@
+---
+# Nightly backup of /data (server + budget files) to SeaweedFS S3 bucket
+# `actual-budget` under backups/, 30-day retention. The offsite job in
+# cluster/apps/backup/ copies that prefix to Google Drive (encrypted).
+#
+# Consistency: every *.sqlite file is copied with SQLite's online backup API
+# (sqlite3.Connection.backup), so a write in flight can't tear the copy. Other
+# files (budget .blob files etc.) are copied as-is. The archive is only built
+# after every copy succeeded, and the upload runs only if the init step passed.
+#
+# The PVC is Longhorn RWO, so the job pod must land on the node running
+# actual-budget (podAffinity below), otherwise it fails with Multi-Attach.
+#
+# Restore: see README.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: actual-budget-backup
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/part-of: actual-budget
+spec:
+  schedule: "15 3 * * *" # daily 03:15 UTC, before the offsite copy (05:00)
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      # Fail a stuck run instead of blocking every later one (Forbid concurrency).
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: actual-budget-backup
+            app.kubernetes.io/part-of: actual-budget
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          priorityClassName: kuberseni-low
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            fsGroup: 1001
+            seccompProfile:
+              type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app: actual-budget
+                  topologyKey: kubernetes.io/hostname
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: actual-budget-data
+            - name: work
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+          initContainers:
+            - name: backup-data
+              image: python:3.14-alpine
+              command: ["python3", "-c"]
+              args:
+                - |
+                  import os, shutil, sqlite3, sys, tarfile, time
+                  src, stage = "/data", "/tmp/stage"
+                  skip_suffixes = ("-wal", "-shm", "-journal")
+                  for root, dirs, files in os.walk(src):
+                      dirs[:] = [d for d in dirs if d != "lost+found"]
+                      for name in files:
+                          if name.endswith(skip_suffixes):
+                              continue
+                          path = os.path.join(root, name)
+                          dest = os.path.join(stage, os.path.relpath(path, src))
+                          os.makedirs(os.path.dirname(dest), exist_ok=True)
+                          if name.endswith(".sqlite"):
+                              s = sqlite3.connect(path, timeout=60)
+                              d = sqlite3.connect(dest)
+                              s.backup(d)
+                              d.close(); s.close()
+                              print("sqlite backup", path)
+                          else:
+                              shutil.copy2(path, dest)
+                              print("copied", path)
+                  if not os.path.isdir(stage):
+                      sys.exit("nothing to back up under /data")
+                  ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+                  out = f"/work/actual-budget-{ts}.tar.gz"
+                  with tarfile.open(out, "w:gz") as tar:
+                      tar.add(stage, arcname="data")
+                  print("wrote", out, os.path.getsize(out), "bytes")
+              env:
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: PYTHONUNBUFFERED
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              # /data is mounted read-write: SQLite needs the -shm/-wal files of a
+              # live WAL database to read it safely.
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          containers:
+            - name: upload
+              image: rclone/rclone:1.75.2
+              command: ["/bin/sh", "-eu", "-c"]
+              args:
+                - |
+                  rclone mkdir "store:${S3_BUCKET}"
+                  rclone copy /work/ "store:${S3_BUCKET}/backups/" --include "actual-budget-*.tar.gz"
+                  rclone delete "store:${S3_BUCKET}/backups/" --max-depth 1 --include "actual-budget-*.tar.gz" --min-age 30d
+                  echo "backups now:"; rclone lsl "store:${S3_BUCKET}/backups/" --max-depth 1 --include "actual-budget-*.tar.gz" | sort -k2,3 | tail -5
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: TMPDIR
+                  value: /tmp
+                - name: S3_ENDPOINT
+                  value: "seaweedfs-s3.monitoring:8333"
+                - name: S3_BUCKET
+                  value: "actual-budget"
+                - name: S3_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-budget-backup-s3
+                      key: S3_ACCESS_KEY
+                - name: S3_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: actual-budget-backup-s3
+                      key: S3_SECRET_KEY
+                - { name: RCLONE_CONFIG_STORE_TYPE, value: s3 }
+                - { name: RCLONE_CONFIG_STORE_PROVIDER, value: Other }
+                - { name: RCLONE_CONFIG_STORE_ENDPOINT, value: "http://$(S3_ENDPOINT)" }
+                - { name: RCLONE_CONFIG_STORE_ACCESS_KEY_ID, value: "$(S3_ACCESS_KEY)" }
+                - { name: RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY, value: "$(S3_SECRET_KEY)" }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi

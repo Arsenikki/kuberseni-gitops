@@ -9,6 +9,10 @@ metadata:
   namespace: resepti
   labels:
     app.kubernetes.io/part-of: resepti
+  # Restart when resepti-config or resepti-secrets change (env vars are read only at
+  # start); without this, config edits silently did nothing until a manual restart.
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:
@@ -70,6 +74,8 @@ spec:
               valueFrom: { configMapKeyRef: { name: resepti-config, key: IMPORT_MODE } }
             - name: ASSISTANT_PROVIDER
               valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_PROVIDER } }
+            - name: ASSISTANT_EFFORT
+              valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_EFFORT } }
             - name: ASSISTANT_MODE
               valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_MODE } }
             - name: S3_ENDPOINT
