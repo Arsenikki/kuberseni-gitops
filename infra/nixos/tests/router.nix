@@ -171,6 +171,7 @@ in
           dhcp = {
             pool = "192.168.1.100 - 192.168.1.199";
             dnsServers = [ "192.0.2.1" ];
+            advertiseRouterDns = true;
             reservations = [
               {
                 hostname = "client";
@@ -185,6 +186,11 @@ in
                 dnsServers = [ "192.0.2.53" ];
               }
             ];
+          };
+          localDns = {
+            domain = "lab.test";
+            wildcard = "192.168.1.222";
+            hosts."nas.lab.test" = "192.168.1.12";
           };
           portForwards = [
             {
@@ -264,6 +270,11 @@ in
             "jq -e '.Dhcp4.subnet4[0].reservations[] | select(.hostname == \"client\")"
             " | has(\"option-data\") | not' /etc/kea/dhcp4-server.conf >/dev/null"
         )
+        # advertiseRouterDns: the subnet hands out the router as DNS.
+        router.succeed(
+            "jq -e '.Dhcp4.subnet4[0].\"option-data\"[] | select(.name == \"domain-name-servers\")"
+            " | .data == \"192.168.1.1\"' /etc/kea/dhcp4-server.conf >/dev/null"
+        )
 
     with subtest("LAN reaches the internet through NAT"):
         isp.wait_for_open_port(80)
@@ -295,6 +306,17 @@ in
         router.wait_for_unit("unbound.service")
         client.wait_until_succeeds("dig +short +time=2 +tries=1 @192.168.1.1 internet.test | grep -q 192.0.2.1", timeout=60)
         isp.fail("dig +time=2 +tries=1 @192.0.2.2 internet.test")
+
+    with subtest("The router answers localDns itself: wildcard plus specific hosts"):
+        client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 anything.lab.test | grep -qx 192.168.1.222")
+        client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 deep.name.lab.test | grep -qx 192.168.1.222")
+        client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 nas.lab.test | grep -qx 192.168.1.12")
+        # Names outside the domain are still forwarded upstream.
+        client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 internet.test | grep -q 192.0.2.1")
+
+    with subtest("Unbound comes back by itself if it dies"):
+        router.succeed("systemctl kill --signal=SIGKILL unbound.service")
+        client.wait_until_succeeds("dig +short +time=2 +tries=1 @192.168.1.1 nas.lab.test | grep -qx 192.168.1.12", timeout=30)
 
     with subtest("Tailscale: router logs in and advertises the LAN and an exit node"):
         isp.wait_for_unit("headscale.service")
