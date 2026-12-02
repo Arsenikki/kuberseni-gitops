@@ -14,7 +14,8 @@ brokerage accounts current, so Actual shows total net worth.
   `cluster/apps/authentik/resources/blueprints/`). Actual's own server password
   is the second layer.
 - **NetworkPolicy** (`networkpolicy.yaml`): ingress only from the `traefik`
-  namespace and the `actual-budget-sync` job pods on 5006; egress only DNS and
+  namespace, the `actual-budget-sync` job pods, and the `digests` CronJob pods
+  (`app: digests` in namespace `digests`) on 5006; egress only DNS and
   HTTPS (443) to public IPs (SimpleFIN / Synci). No other namespace (paseo-*,
   jeeves-*, arc-runners, …) can reach it. The backup job may only talk to DNS and
   SeaweedFS S3. The sync job has no ingress and may only talk to DNS, the server

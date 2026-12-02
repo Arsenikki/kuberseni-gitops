@@ -38,6 +38,12 @@ data:
       board_url: http://jeeves-board.jeeves-board.svc.cluster.local:8099/api/v1
       lookback_hours: 24
 
+    # "Money": summary from Actual Budget (read-only). Kept disabled until the
+    # Arsenikki/digests release that reads this section is deployed.
+    actual:
+      enabled: false
+      server_url: http://actual-budget.actual-budget.svc.cluster.local
+
     news:
       max_items: 8
       interests:
