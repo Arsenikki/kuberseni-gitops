@@ -31,7 +31,7 @@ spec:
       priorityClassName: kuberseni-low
       containers:
         - name: mcp
-          image: ghcr.io/arsenikki/coachi:0.1.22
+          image: ghcr.io/arsenikki/coachi:0.3.0
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/coachi", "mcp"]
           env:
