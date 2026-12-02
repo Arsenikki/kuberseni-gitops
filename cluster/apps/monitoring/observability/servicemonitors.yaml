@@ -135,3 +135,28 @@ spec:
         - sourceLabels: [__name__]
           action: keep
           regex: "cortex_bucket_index_last_successful_update_timestamp_seconds|cortex_compactor_block_cleanup_last_successful_run_timestamp_seconds|cortex_compactor_last_successful_run_timestamp_seconds|up"
+---
+# Alloy metrics — cluster gossip health and peer count so persistent memberlist
+# degradation or split-brain is caught (transient blips are ignored by `for: 10m`).
+# Keep list is narrow on purpose (~16 series across 2 pods). Port `http-metrics`
+# matches the ClusterIP Service only (the `-cluster` headless Service uses `http`).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: k8s-monitoring-alloy-metrics
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [monitoring]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy-metrics
+      app.kubernetes.io/instance: k8s-monitoring-alloy-metrics
+  endpoints:
+    - port: http-metrics
+      scheme: http
+      interval: 60s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          action: keep
+          regex: "cluster_node_gossip_health_score|cluster_node_peers|cluster_node_gossip_alive_peers|cluster_ready_for_traffic|cluster_transport_stream_tx_packets_failed_total|up"

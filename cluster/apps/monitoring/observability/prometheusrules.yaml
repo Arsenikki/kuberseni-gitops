@@ -221,3 +221,27 @@ spec:
             severity: warning
           annotations:
             summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="k8s-monitoring-alloy-metrics"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        # alloy-metrics memberlist gossip health and peer convergence. Brief 1-5m
+        # i/o timeout blips during worker-02 memory pressure are harmless; `for: 10m`
+        # pages only on persistent cluster degradation or split-brain.
+        - alert: AlloyMetricsClusterUnhealthy
+          expr: cluster_node_gossip_health_score{cluster_name="alloy-metrics"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "alloy-metrics ({{ $labels.instance }}) memberlist gossip health degraded for >10m"
+        - alert: AlloyMetricsClusterSplit
+          expr: cluster_node_peers{cluster_name="alloy-metrics",state="participant"} < scalar(count(up{job="k8s-monitoring-alloy-metrics"} == 1))
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "alloy-metrics ({{ $labels.instance }}) sees fewer cluster participants than running pods"

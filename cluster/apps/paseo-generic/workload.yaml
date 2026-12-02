@@ -63,7 +63,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch # skip recursive chown when PVC root already matches (fast rolls)
       containers:
         - name: paseo
-          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-10
+          image: ghcr.io/arsenikki/paseo-homelab:0.17.2
           imagePullPolicy: Always
           env:
             - name: PASEO_HOME
@@ -73,6 +73,14 @@ spec:
             # restarts, idle shutdown). Kernel login lives in ~/.gemini on the PVC.
             - name: PASEO_AGY_MUZZLE
               value: "1"
+            # Allow open agy-muzzle sessions to read sibling repos/skills across the
+            # persistent volumes rather than stalling on cross-workspace tool guards.
+            - name: AGY_ACP_MUZZLE_ADDITIONAL_DIRS
+              value: "/workspaces,/data/paseo"
+            # Keep uploaded session attachments (paseo-attachments-*) across container
+            # restarts on the 15Gi PVC instead of ephemeral /tmp.
+            - name: TMPDIR
+              value: /data/paseo/tmp
             - name: CLAUDE_CODE_OAUTH_TOKEN
               valueFrom:
                 secretKeyRef:
