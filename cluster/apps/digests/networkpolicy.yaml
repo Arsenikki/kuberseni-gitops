@@ -1,8 +1,9 @@
 ---
 # Egress containment. The job handles untrusted email content, so keep it to HTTPS on the
 # public internet (Google APIs, GitHub, Telegram, RSS feeds) plus the paseo-apps daemon,
-# and away from the rest of the LAN, cluster ranges and link-local metadata. Same shape as
-# paseo-jeeves/netpol.yaml (standard NetworkPolicy; no Cilium L7 DNS rules).
+# jeeves-board, and Actual Budget, and away from the rest of the LAN, cluster ranges and
+# link-local metadata. Same shape as paseo-jeeves/netpol.yaml (standard NetworkPolicy; no
+# Cilium L7 DNS rules).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -35,6 +36,14 @@ spec:
             matchLabels: { app: jeeves-board }
       ports:
         - { protocol: TCP, port: 8099 }
+    # Actual Budget server (read-only) for the "Money" section.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: actual-budget }
+          podSelector:
+            matchLabels: { app: actual-budget }
+      ports:
+        - { protocol: TCP, port: 5006 }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

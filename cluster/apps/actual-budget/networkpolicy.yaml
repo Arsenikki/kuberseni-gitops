@@ -1,9 +1,9 @@
 ---
-# Personal financial data: only Traefik and the actual-budget-sync job may reach
-# the server, and the server may only resolve DNS and make HTTPS calls to the
-# public internet (bank sync via SimpleFIN / Synci). Everything else, in particular
-# paseo-*, jeeves-* and arc-runners, is denied by default. Standard NetworkPolicy, L4 only: no Cilium
-# L7 DNS rules (they make the whole policy invalid and unenforced on this cluster).
+# Personal financial data: only Traefik, the actual-budget-sync job, and the digests
+# CronJob may reach the server, and the server may only resolve DNS and make HTTPS
+# calls to the public internet (bank sync via SimpleFIN / Synci). Everything else, in
+# particular paseo-*, jeeves-* and arc-runners, is denied by default. Standard NetworkPolicy,
+# L4 only: no Cilium L7 DNS rules (they make the whole policy invalid and unenforced on this cluster).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -24,6 +24,13 @@ spec:
     - from:
         - podSelector:
             matchLabels: { app: actual-budget-sync }
+      ports:
+        - { protocol: TCP, port: 5006 }
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: digests }
+          podSelector:
+            matchLabels: { app: digests }
       ports:
         - { protocol: TCP, port: 5006 }
   egress:
