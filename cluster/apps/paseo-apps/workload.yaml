@@ -88,7 +88,7 @@ spec:
             - name: RESEPTI_MCP_URL
               value: http://resepti-mcp.resepti.svc.cluster.local:9090
             # Lock agy to --sandbox on this shared app instance: untrusted-input app
-            # agents (e.g. the resepti importer) get MCP + WebFetch but no arbitrary
+            # agents (e.g. the resepti cooking assistant) get MCP + WebFetch but no arbitrary
             # shell/exec. (paseo-generic leaves this unset so its debug shell is full.)
             - name: AGY_FORCE_SANDBOX
               value: "1"
