@@ -58,6 +58,8 @@ spec:
                     name: digests-telegram  # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
                 - secretRef:
                     name: digests-actual  # ACTUAL_PASSWORD
+                - secretRef:
+                    name: digests-parcel  # PARCEL_API_KEY
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

@@ -44,6 +44,12 @@ data:
       enabled: false
       server_url: http://actual-budget.actual-budget.svc.cluster.local
 
+    # "Parcels": active and upcoming deliveries from Parcel. Kept disabled until the
+    # Arsenikki/digests release that reads this section is deployed.
+    parcel:
+      enabled: false
+      api_base: https://api.parcel.app
+
     news:
       max_items: 8
       interests:
