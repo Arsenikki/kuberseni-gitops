@@ -89,6 +89,11 @@ entries:
       identifiers:
         name: actual-budget
       required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: coachi
+      required: true
 
   # Configure the embedded outpost with all proxy providers
   - model: authentik_outposts.outpost
@@ -114,6 +119,7 @@ entries:
         - !Find [authentik_providers_proxy.proxyprovider, [name, "chrome"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "jeeves-board"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "actual-budget"]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "coachi"]]
       config:
         authentik_host: https://authentik.arsenikki.casa
         kubernetes_ingress_annotations:

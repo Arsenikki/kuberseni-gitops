@@ -20,6 +20,7 @@ configMapGenerator:
       - blueprints/app-argocd.yaml
       - blueprints/app-bazarr.yaml
       - blueprints/app-chrome.yaml
+      - blueprints/app-coachi.yaml
       - blueprints/app-jeeves-board.yaml
       - blueprints/app-grafana.yaml
       - blueprints/app-home-assistant.yaml
