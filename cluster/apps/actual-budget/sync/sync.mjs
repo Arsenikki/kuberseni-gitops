@@ -1,6 +1,6 @@
 // actual-budget-sync (CronJob, see ../sync.yaml):
 //   1. trigger Actual's bank sync for every linked account (Synci / SimpleFIN);
-//   2. set the off-budget "Trading 212" account to the Trading 212 account value
+//   2. set the off-budget "Trading 212 Stocks ISA" account to the Trading 212 account value
 //      with at most one balance-adjustment transaction per day (idempotent).
 // Secrets come from /secrets (ExternalSecret actual-budget-sync). Never log them;
 // amounts are only logged with DEBUG=1 or LOG_LEVEL=debug.
@@ -17,7 +17,11 @@ const SERVER_URL = process.env.ACTUAL_SERVER_URL ?? "http://actual-budget.actual
 const DATA_DIR = process.env.ACTUAL_DATA_DIR ?? "/data";
 const SECRETS_DIR = process.env.SECRETS_DIR ?? "/secrets";
 const T212_URL = process.env.TRADING212_URL ?? "https://live.trading212.com/api/v0/equity/account/summary";
-const T212_ACCOUNT = "Trading 212";
+// The API key belongs to the Stocks & Shares ISA (Trading 212's API doesn't cover the
+// Cash ISA, which is a manual off-budget account "Trading 212 Cash ISA").
+const T212_ACCOUNT = "Trading 212 Stocks ISA";
+// Name the account had before 2026-11-30; renamed in place on the next run.
+const T212_LEGACY_ACCOUNT = "Trading 212";
 const DEBUG = process.env.DEBUG === "1" || process.env.LOG_LEVEL === "debug";
 
 // @actual-app/api writes its own debug output to the console, including whole
@@ -64,7 +68,16 @@ async function syncTrading212(auth) {
   const target = api.utils.amountToInteger(summary.totalValue);
   debug(`Trading 212 totalValue ${summary.totalValue} ${summary.currency}`);
 
-  let account = (await api.getAccounts()).find((a) => !a.closed && a.name === T212_ACCOUNT);
+  const accounts = await api.getAccounts();
+  let account = accounts.find((a) => !a.closed && a.name === T212_ACCOUNT);
+  if (!account) {
+    const legacy = accounts.find((a) => !a.closed && a.offbudget && a.name === T212_LEGACY_ACCOUNT);
+    if (legacy) {
+      await api.updateAccount(legacy.id, { name: T212_ACCOUNT });
+      account = { ...legacy, name: T212_ACCOUNT };
+      log(`renamed account "${T212_LEGACY_ACCOUNT}" to "${T212_ACCOUNT}"`);
+    }
+  }
   if (!account) {
     const id = await api.createAccount({ name: T212_ACCOUNT, offbudget: true }, 0);
     account = { id, name: T212_ACCOUNT };
@@ -84,7 +97,7 @@ async function syncTrading212(auth) {
         {
           date: today,
           amount: plan.amount,
-          payee_name: T212_ACCOUNT,
+          payee_name: "Trading 212",
           notes: "Daily balance sync",
           imported_id: importedId,
           cleared: true,

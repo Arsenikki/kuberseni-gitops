@@ -22,16 +22,14 @@ data:
   # In-cluster URL of the resepti MCP server, interpolated into the workspace
   # .mcp.json by the agent process running on the daemon.
   RESEPTI_MCP_URL: "http://resepti-mcp:9090"
-  # Agents run on AI-Pro/Gemini via paseo-apps' antigravity provider (sandboxed:
-  # MCP + WebFetch, no shell). A capable model for import+review, a fast one for voice.
-  IMPORT_PROVIDER: "antigravity/gemini-3.8-flash-high"
-  IMPORT_EFFORT: "low"
-  ASSISTANT_PROVIDER: "antigravity/gemini-3.8-flash-low"
-  # Agent execution mode. antigravity's only mode is "full-access" (the Claude
-  # default "bypassPermissions" is rejected: AGENT_CREATE_FAILED). The agy sandbox
-  # (AGY_FORCE_SANDBOX on paseo-apps) still blocks shell regardless of this.
-  IMPORT_MODE: "full-access"
-  ASSISTANT_MODE: "full-access"
+  # Agents run on AI-Pro/Gemini via paseo-apps' agy-muzzle provider (open mode with
+  # resepti MCP + AGY_ACP_MUZZLE_DISABLED_TOOLS blocking shell/edit/write/search_web).
+  IMPORT_PROVIDER: "agy-muzzle/gemini-3.8-flash"
+  IMPORT_EFFORT: "high"
+  ASSISTANT_PROVIDER: "agy-muzzle/gemini-3.8-flash"
+  ASSISTANT_EFFORT: "low"
+  IMPORT_MODE: "yolo"
+  ASSISTANT_MODE: "yolo"
   # SeaweedFS/S3 media storage (recipe photos).
   S3_ENDPOINT: "seaweedfs-s3.monitoring:8333"
   S3_BUCKET: "resepti-media"
