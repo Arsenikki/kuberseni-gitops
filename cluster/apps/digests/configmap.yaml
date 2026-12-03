@@ -44,11 +44,13 @@ data:
       enabled: false
       server_url: http://actual-budget.actual-budget.svc.cluster.local
 
-    # "Parcels": active and upcoming deliveries from Parcel. Kept disabled until the
-    # Arsenikki/digests release that reads this section is deployed.
+    # "Deliveries": tracking numbers found in personal email are added to Parcel
+    # (parcelapp.net), and active/recent deliveries are summarised. Amazon order
+    # emails are skipped: Amazon is linked inside the Parcel app instead.
     parcel:
-      enabled: false
-      api_base: https://api.parcel.app
+      enabled: true
+      api_base: https://api.parcel.app/external
+      skip_amazon: true
 
     news:
       max_items: 8
