@@ -169,17 +169,15 @@ spec:
             # agent stays the author, Arsenikki gets contribution-graph credit.
             - name: GIT_COAUTHOR
               value: "Arsenikki <42617129+Arsenikki@users.noreply.github.com>"
-            # Go module + build caches on a PVC (warm across runs, #140) — the 50Gi
-            # workspaces volume, not the 5Gi data volume: that one holds the repo clones,
-            # every worktree, agent state and the daemon logs, and agents' builds filled
-            # it (2026-11-02: 100% full, 3.5G of it Go caches). The shared image also sets
-            # these, but pin them here authoritatively.
+            # Go module + build caches on the volume (warm across runs, #140), outside the
+            # daemon state dir. The shared image also sets these, but pin them here
+            # authoritatively.
             - name: GOPATH
               value: /workspaces/go
             - name: GOCACHE
               value: /workspaces/go-cache
-            # Offload worktrees (incl. node_modules/.venv) and mise toolchains (~1.1G)
-            # from the 5-6Gi /data/paseo volume onto the 50Gi /workspaces PVC.
+            # Worktrees (incl. node_modules/.venv) and mise toolchains live at the
+            # /workspaces root, outside the daemon state dir (/data/paseo).
             - name: PASEO_WORKTREES_ROOT
               value: /workspaces/worktrees
             - name: MISE_DATA_DIR
@@ -208,7 +206,7 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 20
           volumeMounts:
-            - { name: data, mountPath: /data/paseo }
+            - { name: workspaces, mountPath: /data/paseo, subPath: data-paseo } # one volume, see the PVC below
             - { name: workspaces, mountPath: /workspaces }
             - { name: broker-sock, mountPath: /run/jeeves } # shared token-broker socket dir
             - { name: jeeves-bin, mountPath: /opt/bin, readOnly: true } # injected jeeves binary (git-credential helper)
@@ -260,7 +258,7 @@ spec:
             - name: JEEVES_TOKEN_BROKER_SOCKET
               value: /run/jeeves/token-broker.sock
           volumeMounts:
-            - { name: data, mountPath: /data/paseo }
+            - { name: workspaces, mountPath: /data/paseo, subPath: data-paseo } # one volume, see the PVC below
             - { name: broker-sock, mountPath: /run/jeeves }
           resources:
             requests: { cpu: 25m, memory: 32Mi }
@@ -283,15 +281,11 @@ spec:
         - name: workspaces
           persistentVolumeClaim:
             claimName: paseo-jeeves-workspaces
-  volumeClaimTemplates:
-    - metadata: { name: data }
-      spec:
-        accessModes: ["ReadWriteOnce"]
-        storageClassName: longhorn
-        resources:
-          requests:
-            storage: 5Gi
 ---
+# The ONE volume for paseo-jeeves. /workspaces is its root (Go caches, worktrees, mise,
+# models, PoC clones); /data/paseo is its `data-paseo` subPath (daemon state, repo
+# clones, agent sessions, logs). It used to be a separate 5Gi volumeClaimTemplate that
+# filled up three times (2026-11-02, 2026-12-01, 2026-12-02) while this sat at 15%.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
