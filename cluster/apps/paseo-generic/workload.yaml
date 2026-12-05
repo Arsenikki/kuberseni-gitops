@@ -77,6 +77,10 @@ spec:
             # persistent volumes rather than stalling on cross-workspace tool guards.
             - name: AGY_ACP_MUZZLE_ADDITIONAL_DIRS
               value: "/workspaces,/data/paseo"
+            # Paseo discards provider stderr, so muzzle logs (kernel starts/stops, failed
+            # and timed-out turns) went nowhere; keep them on the PVC (info level).
+            - name: AGY_ACP_MUZZLE_LOG_FILE
+              value: /data/paseo/agy-acp-muzzle.log
             # Keep uploaded session attachments (paseo-attachments-*) across container
             # restarts on the 15Gi PVC instead of ephemeral /tmp.
             - name: TMPDIR
