@@ -35,6 +35,7 @@ configMapGenerator:
       - blueprints/app-readarr.yaml
       - blueprints/app-resepti.yaml
       - blueprints/app-sonarr.yaml
+      - blueprints/app-spoolman.yaml
       - blueprints/app-tautulli.yaml
       - blueprints/app-whoami.yaml
       - blueprints/app-zigbee2mqtt.yaml
