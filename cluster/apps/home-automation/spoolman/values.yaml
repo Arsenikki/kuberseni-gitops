@@ -30,6 +30,10 @@ controllers:
 defaultPodOptions:
   # Tier: see cluster/apps/priority-classes/priority-classes.yaml. Inventory is nice-to-have.
   priorityClassName: kuberseni-low
+  # The image runs as uid 1000; make the fresh Longhorn volume (root-owned) writable.
+  securityContext:
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
 
 service:
   main:
