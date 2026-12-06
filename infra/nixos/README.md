@@ -3,10 +3,10 @@
 `gw` is a NixOS VM meant to replace OPNSense (Proxmox VM 100 on the `router` node). The whole router lives in this directory, in git:
 
 - PPPoE uplink
-- bridged LAN
+- bridged LAN, plus an IoT VLAN (20) on top of it
 - NAT and the nftables firewall
-- Kea DHCP with the LAN's reservations
-- Unbound DNS forwarder on 192.168.1.1
+- Kea DHCP with the LAN's and IoT's reservations
+- Unbound DNS forwarder on 192.168.1.1 and 192.168.20.1
 - Tailscale: subnet router for the LAN and an exit node, replacing Tailscale on OPNSense
 - exporters
 
@@ -18,9 +18,9 @@
 | `hosts/common.nix` | Shared by all hosts: Proxmox image, SSH keys, node-exporter, nix gc |
 | `hosts/gw/` | The real router: NIC layout matching OPNSense, PPPoE, reservations |
 | `hosts/gw-staging/` | Same router on a throwaway VM, with DHCP WAN and an isolated LAN (`vmbr99`) |
-| `tests/router.nix` | VM test: PPPoE/CHAP to a fake ISP, DHCP reservation, NAT, port forward, WAN→LAN blocked, drop logging, Kea exporter, and Tailscale via headscale (remote device → LAN, exit node) |
+| `tests/router.nix` | VM test: PPPoE/CHAP to a fake ISP, DHCP reservation, NAT, port forward, WAN→LAN blocked, drop logging, Kea exporter, the IoT VLAN (lease, DNS, internet, isolation), and Tailscale via headscale (remote device → LAN and IoT, exit node) |
 | `scripts/deploy.sh` | Deploy with a dead-man switch (`task nixos:deploy HOST=gw`) |
-| `scripts/check-reservations.py` | CI check that `hosts/gw/dhcp-reservations.json` matches OpenTofu |
+| `scripts/check-reservations.py` | CI check that `hosts/gw/dhcp-reservations.json` (the LAN's reservations) matches OpenTofu. IoT reservations live in `hosts/gw/default.nix` (`iot.reservations`) and aren't checked against OpenTofu |
 | `scripts/proxmox/` | Run on the `router` node: `router-host-net.sh` (host bridges/IPv6), `gw-prepare.sh`, `gw-cutover.sh`, `gw-rollback.sh` (see Switchover) |
 
 ## Firewall policy
@@ -31,7 +31,22 @@ Both directions drop by default.
 - **LAN → WAN** is allowed and masqueraded.
 - **WAN → LAN** is allowed only for `portForwards`.
 - **Tailscale:** tailnet → LAN (masqueraded, so LAN hosts see 192.168.1.1), tailnet → internet (exit node), and LAN → tailnet are allowed. UDP 41641 is open on the WAN for direct connections. tailscaled runs with `--netfilter-mode=off`; these rules are in our ruleset instead.
+- **IoT (VLAN 20, 192.168.20.0/24, interface `iot`):** see below.
 - **Drops** are logged at a limited rate with the prefixes `nft-drop-input:` and `nft-drop-forward:`.
+
+### IoT VLAN
+
+`iot` is an 802.1Q VLAN device (id 20) on `br-lan`, with gw at 192.168.20.1/24. The UniFi IoT SSID tags its clients with VLAN 20; the tagged frames cross the Proxmox bridge `vmbr1` and gw's `br-lan` untouched (neither filters VLANs), and the `iot` device picks them up. Kea serves 192.168.20.0/24 (pool .200-.249, router and DNS 192.168.20.1; reservations in `hosts/gw/default.nix`, keeping the address plan's host octets, e.g. the printer `lava` at .165). Unbound listens on 192.168.20.1 with the same `localDns`.
+
+| From → to | Policy |
+|---|---|
+| IoT → internet | allowed, masqueraded |
+| LAN → IoT | allowed (no NAT: IoT devices see the LAN host's own address) |
+| tailnet → IoT | allowed, masqueraded like tailnet → LAN (gw advertises 192.168.20.0/24) |
+| IoT → LAN, IoT → tailnet | dropped and logged, except replies (established/related) |
+| IoT → the router | DHCP, DNS (53) and ICMP only; no SSH, no exporters, on any of gw's addresses |
+
+There's no mDNS reflector: LAN services find IoT devices by their reserved address.
 
 The stack is IPv4 only for now.
 
