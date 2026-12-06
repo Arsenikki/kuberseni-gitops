@@ -1,0 +1,67 @@
+---
+# Spoolman: filament inventory for the Snapmaker U1 (rolls, grams left, location).
+# Home Assistant reads it over the cluster Service (HACS integration
+# Disane87/spoolman-homeassistant, URL http://spoolman.home-automation.svc.cluster.local:8000).
+# The web UI is behind Authentik. Spoolman has no auth of its own, so there is no
+# LoadBalancer: when the printer's Moonraker can be configured to report usage
+# (stock U1 config is read-only), expose it to 192.168.1.113 only.
+# Plan: codex 3d-printing/u1-automation.md.
+controllers:
+  main:
+    type: statefulset
+    containers:
+      main:
+        image:
+          repository: ghcr.io/donkie/spoolman
+          tag: 0.27.1          # pin an explicit tag so Renovate can track it — never `latest`
+          pullPolicy: IfNotPresent
+        env:
+          TZ: Europe/London
+          # Nightly SQLite backup into the data volume (data/backups), keeps the last 5.
+          SPOOLMAN_AUTOMATIC_BACKUP: "TRUE"
+        resources:
+          requests:
+            # Estimate: a small FastAPI + SQLite app with a handful of users. Re-measure after 14 days.
+            cpu: 10m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+
+defaultPodOptions:
+  # Tier: see cluster/apps/priority-classes/priority-classes.yaml. Inventory is nice-to-have.
+  priorityClassName: kuberseni-low
+
+service:
+  main:
+    controller: main
+    type: ClusterIP
+    ports:
+      http:
+        port: 8000
+
+ingress:
+  main:
+    enabled: true
+    className: traefik
+    annotations:
+      kubernetes.io/tls-acme: "true"
+      traefik.ingress.kubernetes.io/router.middlewares: "authentik-forward-auth@kubernetescrd"
+    hosts:
+      - host: &host spoolman.arsenikki.casa
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - hosts:
+          - *host
+        secretName: spoolman-tls
+
+persistence:
+  data:
+    enabled: true
+    existingClaim: spoolman-data
+    globalMounts:
+      - path: /home/app/.local/share/spoolman
