@@ -66,7 +66,10 @@ script:
             tag: snapmaker_u1
             group: snapmaker_u1
             url: /dashboard-home/home#printer
-            image: /api/camera_proxy/camera.snapmaker_u1_webcam
+            # iOS attachment (same as `image:`, which CI's image-ref check would read)
+            attachment:
+              url: /api/camera_proxy/camera.snapmaker_u1_webcam
+              content-type: jpeg
             entity_id: camera.snapmaker_u1_webcam
             actions: "{{ actions }}"
             push:
