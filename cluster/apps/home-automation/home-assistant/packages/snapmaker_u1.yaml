@@ -1,0 +1,280 @@
+---
+# Snapmaker U1 3D printer (office). Entities come from the HACS integration
+# kbaker827/ha-snapmaker-u1 (pinned in HACS), renamed to the snapmaker_u1_ prefix.
+#
+# - Job queue: Moonraker's own queue never starts the next job by itself
+#   (automatic_transition is off). Only script.snapmaker_u1_start_next starts it,
+#   from a confirmed dashboard tap or a Face ID notification action.
+# - Notifications: finished ("remove the print", with a photo and Plate cleared),
+#   failed/cancelled and paused, to the iPhone.
+# - Camera view: the Home dashboard's #printer pop-up turns the chamber light on
+#   while it is open (open_action/close_action), and back off if it turned it on.
+# Plan: codex 3d-printing/u1-automation.md.
+input_boolean:
+  snapmaker_u1_plate_clear:
+    name: Snapmaker U1 plate clear
+    icon: mdi:printer-3d-nozzle-outline
+  # Set when the camera view turned the light on, so closing it only undoes that.
+  snapmaker_u1_light_by_view:
+    name: Snapmaker U1 light on for camera view
+    icon: mdi:lightbulb-on-outline
+
+rest_command:
+  snapmaker_u1_queue_start:
+    url: http://192.168.1.113:7125/server/job_queue/start
+    method: POST
+
+rest:
+  - resource: http://192.168.1.113:7125/server/job_queue/status
+    scan_interval: 30
+    sensor:
+      - name: Snapmaker U1 queue
+        unique_id: snapmaker_u1_queue
+        icon: mdi:tray-full
+        value_template: "{{ value_json.result.queued_jobs | count }}"
+        json_attributes_path: "$.result"
+        json_attributes:
+          - queued_jobs
+          - queue_state
+
+script:
+  snapmaker_u1_notify:
+    alias: "Snapmaker U1: notify with a photo"
+    mode: queued
+    fields:
+      title:
+        description: Notification title
+      message:
+        description: Notification text
+      actions:
+        description: iOS notification actions
+        default: []
+      level:
+        description: iOS interruption level (passive, active, time-sensitive)
+        default: active
+    sequence:
+      # The stock camera needs light; the integration wakes it for the photo.
+      - action: switch.turn_on
+        target:
+          entity_id: switch.snapmaker_u1_work_light
+      - delay: "00:00:02"
+      - action: notify.mobile_app_arsenis_iphone
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data:
+            tag: snapmaker_u1
+            group: snapmaker_u1
+            url: /dashboard-home/home#printer
+            image: /api/camera_proxy/camera.snapmaker_u1_webcam
+            entity_id: camera.snapmaker_u1_webcam
+            actions: "{{ actions }}"
+            push:
+              interruption-level: "{{ level }}"
+
+  snapmaker_u1_plate_cleared:
+    alias: "Snapmaker U1: plate cleared"
+    mode: single
+    sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.snapmaker_u1_plate_clear
+      - action: notify.mobile_app_arsenis_iphone
+        data:
+          message: clear_notification
+          data:
+            tag: snapmaker_u1
+
+  snapmaker_u1_start_next:
+    alias: "Snapmaker U1: start next queued job"
+    mode: single
+    sequence:
+      # Only from idle and ready, and only if something is queued.
+      - condition: state
+        entity_id: binary_sensor.snapmaker_u1_printer_ready
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.snapmaker_u1_printing
+        state: "off"
+      - condition: state
+        entity_id: binary_sensor.snapmaker_u1_paused
+        state: "off"
+      - condition: numeric_state
+        entity_id: sensor.snapmaker_u1_queue
+        above: 0
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.snapmaker_u1_plate_clear
+      - action: rest_command.snapmaker_u1_queue_start
+
+  snapmaker_u1_view_open:
+    alias: "Snapmaker U1: camera view opened"
+    mode: restart
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.snapmaker_u1_work_light
+            state: "off"
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.snapmaker_u1_work_light
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.snapmaker_u1_light_by_view
+
+  snapmaker_u1_view_close:
+    alias: "Snapmaker U1: camera view closed"
+    mode: restart
+    sequence:
+      - if:
+          - condition: state
+            entity_id: input_boolean.snapmaker_u1_light_by_view
+            state: "on"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.snapmaker_u1_light_by_view
+          # Leave it on mid-print: the printer's AI checks use the camera.
+          - if:
+              - condition: state
+                entity_id: binary_sensor.snapmaker_u1_printing
+                state: "off"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.snapmaker_u1_work_light
+
+automation:
+  - id: snapmaker_u1_print_finished
+    alias: "Snapmaker U1: print finished, remove it"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: snapmaker_u1_print_complete
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.snapmaker_u1_plate_clear
+      - action: script.snapmaker_u1_notify
+        data:
+          title: Print finished
+          message: >-
+            {{ trigger.event.data.filename | regex_replace('\.gcode$', '') }} is done.
+            Remove it from the plate when it has cooled.
+          actions: >-
+            {% set a = [{'action': 'SNAPMAKER_U1_PLATE_CLEARED', 'title': 'Plate cleared'}] %}
+            {% if states('sensor.snapmaker_u1_queue') | int(0) > 0 %}
+              {% set a = a + [{'action': 'SNAPMAKER_U1_START_NEXT', 'title': 'Cleared – start next job', 'authenticationRequired': true}] %}
+            {% endif %}
+            {{ a }}
+
+  - id: snapmaker_u1_print_failed
+    alias: "Snapmaker U1: print failed or cancelled"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: snapmaker_u1_print_failed
+        id: failed
+      - trigger: event
+        event_type: snapmaker_u1_print_cancelled
+        id: cancelled
+    actions:
+      - action: script.snapmaker_u1_notify
+        data:
+          title: "Print {{ trigger.id }}"
+          message: >-
+            {{ trigger.event.data.filename | regex_replace('\.gcode$', '') }}
+            {%- set e = states('sensor.snapmaker_u1_print_error') %}
+            {%- if e not in ['none', 'unknown', 'unavailable', ''] %}: {{ e }}{% endif %}
+          actions:
+            - action: SNAPMAKER_U1_PLATE_CLEARED
+              title: Plate cleared
+          level: "{{ 'time-sensitive' if trigger.id == 'failed' else 'active' }}"
+
+  - id: snapmaker_u1_print_paused
+    alias: "Snapmaker U1: print paused"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: snapmaker_u1_print_paused
+    actions:
+      - action: script.snapmaker_u1_notify
+        data:
+          title: Print paused
+          message: >-
+            {{ trigger.event.data.filename | regex_replace('\.gcode$', '') }} is paused
+            (filament runout, a detection or a manual pause). Check the printer.
+          actions:
+            - action: SNAPMAKER_U1_RESUME
+              title: Resume
+            - action: SNAPMAKER_U1_CANCEL
+              title: Cancel print
+              destructive: true
+              authenticationRequired: true
+          level: time-sensitive
+
+  - id: snapmaker_u1_notification_action
+    alias: "Snapmaker U1: notification buttons"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: SNAPMAKER_U1_PLATE_CLEARED
+        id: cleared
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: SNAPMAKER_U1_START_NEXT
+        id: start
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: SNAPMAKER_U1_RESUME
+        id: resume
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: SNAPMAKER_U1_CANCEL
+        id: cancel
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: cleared
+            sequence:
+              - action: script.snapmaker_u1_plate_cleared
+          - conditions:
+              - condition: trigger
+                id: start
+            sequence:
+              - action: script.snapmaker_u1_plate_cleared
+              - action: script.snapmaker_u1_start_next
+          - conditions:
+              - condition: trigger
+                id: resume
+            sequence:
+              - action: button.press
+                target:
+                  entity_id: button.snapmaker_u1_resume_print
+          - conditions:
+              - condition: trigger
+                id: cancel
+            sequence:
+              - action: button.press
+                target:
+                  entity_id: button.snapmaker_u1_cancel_print
+
+  # Backstop: if the pop-up's close action never ran (app closed, page left),
+  # undo the camera-view light after 10 minutes.
+  - id: snapmaker_u1_view_light_timeout
+    alias: "Snapmaker U1: camera view light timeout"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.snapmaker_u1_light_by_view
+        to: "on"
+        for: "00:10:00"
+    actions:
+      - action: script.snapmaker_u1_view_close

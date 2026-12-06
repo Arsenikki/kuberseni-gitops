@@ -98,6 +98,8 @@ data:
           exclude_entity_globs:
             - switch.adaptive_lighting_*_adapt_*
             - switch.*_do_not_disturb
+            # The 3D printer's settings switches (light, AI checks, ...) stay out of Apple Home.
+            - switch.snapmaker_u1_*
       - name: virtual_accessories
         port: 21065
         filter:

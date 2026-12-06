@@ -27,6 +27,7 @@ configMapGenerator:
       - packages/notifications.yaml
       - packages/projector.yaml
       - packages/scenes.yaml
+      - packages/snapmaker_u1.yaml
       - packages/wall_switches.yaml
     options:
       disableNameSuffixHash: true
