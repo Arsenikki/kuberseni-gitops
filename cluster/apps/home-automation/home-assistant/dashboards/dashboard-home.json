@@ -146,7 +146,7 @@
                           "conditions": [
                             {
                               "condition": "state",
-                              "entity": "input_boolean.${U1}_plate_clear",
+                              "entity": "input_boolean.snapmaker_u1_plate_clear",
                               "state": "off"
                             },
                             {
