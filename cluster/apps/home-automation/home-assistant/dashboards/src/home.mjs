@@ -16,11 +16,6 @@ const ROOMS = [
     temp: 'sensor.living_room_temp_sensor_temperature', hum: 'sensor.living_room_temp_sensor_humidity',
     lights: ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'],
     extra: () => [
-      { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
-      {
-        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier', styles: SOFT_FILL,
-        sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
-      },
       { type: 'custom:bubble-card', card_type: 'separator', name: 'Media', icon: 'mdi:television' },
       { type: 'custom:bubble-card', card_type: 'media-player', entity: 'media_player.projector', name: 'Projector', cover_background: true },
       { type: 'custom:bubble-card', card_type: 'button', entity: 'switch.living_room_tv_speakers', name: 'TV speakers', icon: 'mdi:speaker', visibility: notUnavailable('switch.living_room_tv_speakers') },
@@ -70,7 +65,13 @@ const ROOMS = [
   {
     hash: 'office', name: 'Office', icon: 'mdi:desk',
     temp: 'sensor.office_temp_sensor_temperature', hum: 'sensor.office_temp_sensor_humidity',
-    lights: [], extra: () => [],
+    lights: [], extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
+      {
+        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier', styles: SOFT_FILL,
+        sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
+      },
+    ],
   },
 ];
 
