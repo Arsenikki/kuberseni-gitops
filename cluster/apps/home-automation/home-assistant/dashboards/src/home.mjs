@@ -4,76 +4,31 @@
 // shared rooms row, and the house mode.
 // Usage: node home.mjs > home.json (generate.mjs runs it).
 import { roomsRow, mixer, mixerPopup, ROOMS_PLAYER } from './rooms.mjs';
+import {
+  U1, U1_STATE, U1_NOZZLE, U1_BED, U1_CHAMBER, u1Row, u1Popup, u1CameraCard, u1Temp,
+  u1Pause, u1Resume, u1Cancel, u1PlateCleared, u1StartNext, u1QueueList,
+} from './u1.mjs';
 
 const AMBER = '#FF8A1E', AMBER2 = '#FFB15C';
 const MONO = 'Share Tech Mono, monospace';
 
 // ---------------------------------------------------------------- printer
-// Snapmaker U1 (packages/snapmaker_u1.yaml). The #printer pop-up turns the chamber
-// light on while open (and back off if it did), for the camera.
-const U1 = 'snapmaker_u1';
-const U1_STATE = `sensor.${U1}_print_state`;
-const u1Is = (...st) => [{ condition: 'state', entity: U1_STATE, state: st }];
-// "Printing 45% · layer 30/110 · done 20:15", "Paused 45%", "Finished: remove the print", "Idle"
-const u1Status = `{% set st = states('${U1_STATE}') %}{% set p = states('sensor.${U1}_print_progress') | float(0) | round(0) | int %}`
-  + `{% set eta = states('sensor.${U1}_print_eta') %}`
-  + `{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.${U1}_current_layer') }}/{{ states('sensor.${U1}_total_layers') }}`
-  + `{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}`
-  + `{% elif st == 'paused' %}Paused {{ p }}%`
-  + `{% elif is_state('input_boolean.${U1}_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print`
-  + `{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}`
-  + `{% set q = states('sensor.${U1}_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}`;
-const printerRow = {
-  type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity: U1_STATE, name: 'Snapmaker U1', icon: 'mdi:printer-3d-nozzle', force_icon: true,
-  scrolling_effect: false, state_content: [u1Status],
-  button_action: { tap_action: { action: 'navigate', navigation_path: '#printer' } },
-  tap_action: { action: 'navigate', navigation_path: '#printer' },
-};
-const u1Button = (entity, name, icon, extra = {}) => ({
-  type: 'custom:bubble-card', card_type: 'button', button_type: 'name', entity, name, icon, grid_options: { columns: 4 },
-  button_action: { tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: entity } } },
-  tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: entity } }, ...extra,
-});
-const u1Temp = (entity, name, icon) => ({ type: 'custom:bubble-card', card_type: 'button', button_type: 'state', entity, name, icon, grid_options: { columns: 4 } });
-const printerPopup = {
-  type: 'custom:bubble-card', card_type: 'pop-up', hash: '#printer', name: 'Snapmaker U1', icon: 'mdi:printer-3d',
-  entity: `switch.${U1}_work_light`, button_type: 'switch',
-  open_action: { action: 'perform-action', perform_action: `script.${U1}_view_open` },
-  close_action: { action: 'perform-action', perform_action: `script.${U1}_view_close` },
-  cards: [
-    { type: 'picture-entity', entity: `camera.${U1}_webcam`, camera_view: 'live', show_name: false, show_state: false, tap_action: { action: 'none' } },
-    printerRow,
-    { type: 'custom:bubble-card', card_type: 'separator', name: 'Temperatures', icon: 'mdi:thermometer' },
-    u1Temp(`sensor.${U1}_t0_nozzle_temperature`, 'Nozzle', 'mdi:printer-3d-nozzle-heat'),
-    u1Temp(`sensor.${U1}_bed_temperature`, 'Bed', 'mdi:radiator'),
-    u1Temp(`sensor.${U1}_cavity`, 'Chamber', 'mdi:thermometer'),
-    { type: 'custom:bubble-card', card_type: 'separator', name: 'Controls', icon: 'mdi:gesture-tap' },
-    u1Button(`button.${U1}_pause_print`, 'Pause', 'mdi:pause', { visibility: u1Is('printing') }),
-    u1Button(`button.${U1}_resume_print`, 'Resume', 'mdi:play', { visibility: u1Is('paused') }),
-    u1Button(`button.${U1}_cancel_print`, 'Cancel', 'mdi:stop', {
-      visibility: u1Is('printing', 'paused'),
-      button_action: { tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: `button.${U1}_cancel_print` }, confirmation: { text: 'Cancel the print?' } } },
-      tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: `button.${U1}_cancel_print` }, confirmation: { text: 'Cancel the print?' } },
-    }),
-    {
-      type: 'custom:bubble-card', card_type: 'button', button_type: 'name', entity: `script.${U1}_plate_cleared`, name: 'Plate cleared', icon: 'mdi:check-circle-outline', grid_options: { columns: 6 },
-      button_action: { tap_action: { action: 'perform-action', perform_action: `script.${U1}_plate_cleared` } },
-      tap_action: { action: 'perform-action', perform_action: `script.${U1}_plate_cleared` },
-      visibility: [{ condition: 'state', entity: `input_boolean.${U1}_plate_clear`, state: 'off' }, ...u1Is('complete', 'cancelled', 'error')],
-    },
-    { type: 'custom:bubble-card', card_type: 'separator', name: 'Queue', icon: 'mdi:tray-full' },
-    {
-      type: 'markdown',
-      content: `{% set jobs = state_attr('sensor.${U1}_queue', 'queued_jobs') or [] %}{% if jobs %}{% for j in jobs %}{{ loop.index }}. {{ j.filename | regex_replace('\\\\.gcode$', '') }}\n{% endfor %}{% else %}Nothing queued. Send jobs to the printer's queue (Fluidd, or the slicing pipeline).{% endif %}`,
-    },
-    {
-      type: 'custom:bubble-card', card_type: 'button', button_type: 'name', entity: `script.${U1}_start_next`, name: 'Start next job', icon: 'mdi:play-circle', grid_options: { columns: 6 },
-      button_action: { tap_action: { action: 'perform-action', perform_action: `script.${U1}_start_next`, confirmation: { text: 'Is the plate clear? This starts the next queued job.' } } },
-      tap_action: { action: 'perform-action', perform_action: `script.${U1}_start_next`, confirmation: { text: 'Is the plate clear? This starts the next queued job.' } },
-      visibility: [{ condition: 'numeric_state', entity: `sensor.${U1}_queue`, above: 0 }, ...u1Is('standby', 'complete', 'cancelled', 'error')],
-    },
-  ],
-};
+// Snapmaker U1 (packages/snapmaker_u1.yaml, building blocks in u1.mjs). The #printer
+// pop-up turns the chamber light on while open (and back off if it did), for the
+// camera. The 3D Printing dashboard has the rest.
+const printerRow = u1Row('#printer');
+const printerPopup = u1Popup('#printer', [
+  u1CameraCard,
+  printerRow,
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Temperatures', icon: 'mdi:thermometer' },
+  u1Temp(U1_NOZZLE, 'Nozzle', 'mdi:printer-3d-nozzle-heat'),
+  u1Temp(U1_BED, 'Bed', 'mdi:radiator'),
+  u1Temp(U1_CHAMBER, 'Chamber', 'mdi:thermometer'),
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Controls', icon: 'mdi:gesture-tap' },
+  u1Pause, u1Resume, u1Cancel, u1PlateCleared,
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Queue', icon: 'mdi:tray-full' },
+  u1QueueList, u1StartNext,
+]);
 
 // ---------------------------------------------------------------- rooms
 // lights: what the room tile counts and the pop-up lists; group: the room's light group.
@@ -235,7 +190,7 @@ const status = {
       content: `{% set st = states('${U1_STATE}') %}{% if st == 'printing' %}{{ states('sensor.${U1}_print_progress') | float(0) | round(0) | int }}%{% elif st == 'paused' %}Paused{% else %}Remove print{% endif %}`,
       when: [{ condition: 'or', conditions: [
         { condition: 'state', entity: U1_STATE, state: ['printing', 'paused'] },
-        { condition: 'and', conditions: [{ condition: 'state', entity: 'input_boolean.${U1}_plate_clear', state: 'off' }, { condition: 'state', entity: U1_STATE, state: ['complete', 'cancelled', 'error'] }] },
+        { condition: 'and', conditions: [{ condition: 'state', entity: `input_boolean.${U1}_plate_clear`, state: 'off' }, { condition: 'state', entity: U1_STATE, state: ['complete', 'cancelled', 'error'] }] },
       ] }],
     }),
     chip({
