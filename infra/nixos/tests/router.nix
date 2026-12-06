@@ -3,6 +3,8 @@
 #            a headscale control server (Tailscale stand-in), and 203.0.113.0/24 on vlan 3
 #   router - modules/router.nix with PPPoE on eth1 (vlan 1) and the LAN on eth2 (vlan 2)
 #   client - a LAN host on DHCP, running a web server that's port-forwarded from the WAN
+#   iotclient - a host on the tagged IoT VLAN (20) of the same LAN segment (vlan 2), like
+#            a Wi-Fi device on the AP's IoT SSID
 #   remote - a tailnet device out on the internet (vlan 3), using the router as subnet
 #            router and exit node
 # Run: nix build .#checks.x86_64-linux.router -L
@@ -187,6 +189,21 @@ in
               }
             ];
           };
+          iot = {
+            enable = true;
+            vlanId = 20;
+            subnet = "192.168.20.0/24";
+            address = "192.168.20.1";
+            pool = "192.168.20.200 - 192.168.20.249";
+            reservations = [
+              {
+                hostname = "lava";
+                # The VLAN device inherits the MAC of iotclient's NIC on vlan 2.
+                mac = qemu-common.qemuNicMac 2 nodes.iotclient.virtualisation.test.nodeNumber;
+                ip = "192.168.20.165";
+              }
+            ];
+          };
           localDns = {
             domain = "lab.test";
             wildcard = "192.168.1.222";
@@ -223,6 +240,24 @@ in
         useDHCP = true;
       };
       systemd.services.web = webServer 8080 "lan";
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.dnsutils
+        pkgs.netcat
+      ];
+    };
+
+    iotclient = {
+      virtualisation.vlans = [ 2 ];
+      networking.firewall.enable = false;
+      networking.useDHCP = false;
+      networking.interfaces.eth1.ipv4.addresses = lib.mkForce [ ];
+      networking.vlans.iot = {
+        id = 20;
+        interface = "eth1";
+      };
+      networking.interfaces.iot.useDHCP = true;
+      systemd.services.web = webServer 8080 "iot";
       environment.systemPackages = [
         pkgs.curl
         pkgs.dnsutils
@@ -314,6 +349,49 @@ in
         # Names outside the domain are still forwarded upstream.
         client.succeed("dig +short +time=2 +tries=1 @192.168.1.1 internet.test | grep -q 192.0.2.1")
 
+    with subtest("IoT: a client on VLAN 20 gets its reservation, the router as gateway and DNS"):
+        iotclient.wait_until_succeeds("ip -4 addr show iot | grep -q 'inet 192.168.20.165/24'", timeout=120)
+        iotclient.succeed("ip route show default | grep -q 'via 192.168.20.1'")
+        iotclient.wait_until_succeeds("grep -q '^nameserver 192.168.20.1' /etc/resolv.conf", timeout=30)
+        router.succeed(
+            "jq -e '.Dhcp4.subnet4[] | select(.id == 20) | .\"option-data\"[] | select(.name == \"domain-name-servers\")"
+            " | .data == \"192.168.20.1\"' /etc/kea/dhcp4-server.conf >/dev/null"
+        )
+        # Kea also listens on br-lan, which sees the tagged frames too: it must answer
+        # the IoT client only on its VLAN, never with a LAN lease.
+        iot_mac = iotclient.succeed("cat /sys/class/net/iot/address").strip()
+        router.succeed(f"grep -i '{iot_mac}' /var/lib/kea/dhcp4.leases | grep -q '^192.168.20.165,'")
+        router.fail(f"grep -i '{iot_mac}' /var/lib/kea/dhcp4.leases | grep -q '^192.168.1.'")
+
+    with subtest("IoT: resolves through 192.168.20.1, localDns included"):
+        iotclient.succeed("dig +short +time=2 +tries=1 @192.168.20.1 internet.test | grep -q 192.0.2.1")
+        iotclient.succeed("dig +short +time=2 +tries=1 @192.168.20.1 nas.lab.test | grep -qx 192.168.1.12")
+
+    with subtest("IoT reaches the internet through NAT"):
+        iotclient.succeed("curl -fsS --max-time 5 http://192.0.2.1/iot-check | grep internet >/dev/null")
+        isp.succeed("journalctl -u web | grep -q '192.0.2.2 - - .*GET /iot-check'")
+
+    with subtest("IoT can't open connections into the LAN; the LAN can reach IoT"):
+        iotclient.wait_for_open_port(8080)
+        client.succeed("curl -fsS --max-time 5 http://192.168.20.165:8080/ | grep iot >/dev/null")
+        # The LAN host's own address reaches the IoT device (no NAT between zones).
+        iotclient.succeed("journalctl -u web | grep -q '192.168.1.50 - -'")
+        iotclient.fail("nc -z -w 3 192.168.1.50 8080")
+        iotclient.fail("curl -fsS --max-time 5 http://192.168.1.50:8080/")
+        iotclient.fail("ping -c1 -W2 192.168.1.50")
+        router.succeed("journalctl -k | grep -q 'nft-drop-forward: .*IN=iot '")
+
+    with subtest("IoT can't manage the router: no SSH, no exporters"):
+        router.wait_for_open_port(9100)
+        iotclient.succeed("ping -c1 -W2 192.168.20.1")
+        iotclient.fail("nc -z -w 3 192.168.20.1 22")
+        iotclient.fail("nc -z -w 3 192.168.1.1 22")
+        iotclient.fail("nc -z -w 3 192.168.20.1 9100")
+        iotclient.fail("nc -z -w 3 192.168.20.1 9547")
+        router.succeed("journalctl -k | grep -q 'nft-drop-input: .*IN=iot '")
+        # The exporter still sees both subnets.
+        client.succeed("curl -fsS --max-time 5 http://192.168.1.1:9547/metrics | grep '^kea_dhcp4' >/dev/null")
+
     with subtest("Unbound comes back by itself if it dies"):
         router.succeed("systemctl kill --signal=SIGKILL unbound.service")
         client.wait_until_succeeds("dig +short +time=2 +tries=1 @192.168.1.1 nas.lab.test | grep -qx 192.168.1.12", timeout=30)
@@ -333,15 +411,24 @@ in
         ).strip()
         isp.wait_until_succeeds(
             "headscale nodes list -o json | jq -e '.[] | select(.given_name == \"router\")"
-            " | (.available_routes // []) | index(\"192.168.1.0/24\") and index(\"0.0.0.0/0\")'",
+            " | (.available_routes // []) | index(\"192.168.1.0/24\") and index(\"192.168.20.0/24\") and index(\"0.0.0.0/0\")'",
             timeout=60,
         )
-        isp.succeed(f"headscale nodes approve-routes --identifier {node_id} --routes 192.168.1.0/24,0.0.0.0/0,::/0")
+        isp.succeed(
+            f"headscale nodes approve-routes --identifier {node_id} --routes 192.168.1.0/24,192.168.20.0/24,0.0.0.0/0,::/0"
+        )
 
     with subtest("Tailscale: a remote tailnet device reaches the LAN through the router"):
         remote.wait_until_succeeds("curl -fsS --max-time 5 http://192.168.1.50:8080/ | grep lan >/dev/null", timeout=120)
         # Subnet routes are masqueraded: the LAN host sees the router.
         client.succeed("journalctl -u web | grep -q '192.168.1.1 - -'")
+
+    with subtest("Tailscale: the tailnet reaches IoT; IoT can't reach the tailnet"):
+        remote.wait_until_succeeds("curl -fsS --max-time 5 http://192.168.20.165:8080/ | grep iot >/dev/null", timeout=120)
+        remote_ts_ip = remote.succeed("tailscale ip -4").strip()
+        # The LAN can (control), IoT can't.
+        client.succeed(f"ping -c1 -W3 {remote_ts_ip}")
+        iotclient.fail(f"ping -c1 -W3 {remote_ts_ip}")
 
     with subtest("Tailscale: the router works as an exit node"):
         router_ts_ip = router.succeed("tailscale ip -4").strip()
