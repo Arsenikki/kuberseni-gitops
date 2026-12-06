@@ -1013,28 +1013,6 @@
                 {
                   "type": "custom:bubble-card",
                   "card_type": "separator",
-                  "name": "Air",
-                  "icon": "mdi:air-filter"
-                },
-                {
-                  "type": "custom:bubble-card",
-                  "card_type": "button",
-                  "button_type": "slider",
-                  "entity": "fan.philips_air_purifier",
-                  "name": "Air purifier",
-                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
-                  "sub_button": [
-                    {
-                      "entity": "sensor.philips_air_purifier_pm2_5",
-                      "icon": "mdi:blur",
-                      "state_content": "state",
-                      "show_background": false
-                    }
-                  ]
-                },
-                {
-                  "type": "custom:bubble-card",
-                  "card_type": "separator",
                   "name": "Media",
                   "icon": "mdi:television"
                 },
@@ -1457,6 +1435,28 @@
                   "grid_options": {
                     "columns": 6
                   }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Air",
+                  "icon": "mdi:air-filter"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "fan.philips_air_purifier",
+                  "name": "Air purifier",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "sensor.philips_air_purifier_pm2_5",
+                      "icon": "mdi:blur",
+                      "state_content": "state",
+                      "show_background": false
+                    }
+                  ]
                 }
               ]
             },
