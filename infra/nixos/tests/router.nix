@@ -368,7 +368,9 @@ in
         iotclient.succeed("dig +short +time=2 +tries=1 @192.168.20.1 nas.lab.test | grep -qx 192.168.1.12")
 
     with subtest("IoT reaches the internet through NAT"):
-        iotclient.succeed("curl -fsS --max-time 5 http://192.0.2.1/iot-check | grep internet >/dev/null")
+        iotclient.succeed("curl -fsS --max-time 5 http://192.0.2.1/ | grep internet >/dev/null")
+        # A 404, but logged with the source the internet sees.
+        iotclient.succeed("curl -sS --max-time 5 -o /dev/null http://192.0.2.1/iot-check")
         isp.succeed("journalctl -u web | grep -q '192.0.2.2 - - .*GET /iot-check'")
 
     with subtest("IoT can't open connections into the LAN; the LAN can reach IoT"):
