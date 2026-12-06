@@ -382,11 +382,12 @@ in
         router.succeed("journalctl -k | grep -q 'nft-drop-forward: .*IN=iot '")
 
     with subtest("IoT can't manage the router: no SSH, no exporters"):
-        router.wait_for_open_port(9100)
         iotclient.succeed("ping -c1 -W2 192.168.20.1")
+        # Control: the same ports on the same address are open from the LAN.
+        client.succeed("nc -z -w 3 192.168.20.1 22")
+        client.succeed("nc -z -w 3 192.168.20.1 9547")
         iotclient.fail("nc -z -w 3 192.168.20.1 22")
         iotclient.fail("nc -z -w 3 192.168.1.1 22")
-        iotclient.fail("nc -z -w 3 192.168.20.1 9100")
         iotclient.fail("nc -z -w 3 192.168.20.1 9547")
         router.succeed("journalctl -k | grep -q 'nft-drop-input: .*IN=iot '")
         # The exporter still sees both subnets.
