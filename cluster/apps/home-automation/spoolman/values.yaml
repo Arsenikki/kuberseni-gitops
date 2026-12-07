@@ -4,7 +4,7 @@
 # Disane87/spoolman-homeassistant, URL http://spoolman.home-automation.svc.cluster.local:8000).
 # The web UI is behind Authentik. Spoolman has no auth of its own, so there is no
 # LoadBalancer: when the printer's Moonraker can be configured to report usage
-# (stock U1 config is read-only), expose it to 192.168.1.113 only.
+# (stock U1 config is read-only), expose it to 192.168.20.165 only.
 # Plan: codex 3d-printing/u1-automation.md.
 controllers:
   main:

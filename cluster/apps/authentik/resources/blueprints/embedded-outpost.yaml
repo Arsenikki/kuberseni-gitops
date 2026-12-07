@@ -99,6 +99,11 @@ entries:
       identifiers:
         name: spoolman
       required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: orcaslicer
+      required: true
 
   # Configure the embedded outpost with all proxy providers
   - model: authentik_outposts.outpost
@@ -126,6 +131,7 @@ entries:
         - !Find [authentik_providers_proxy.proxyprovider, [name, "actual-budget"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "coachi"]]
         - !Find [authentik_providers_proxy.proxyprovider, [name, "spoolman"]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "orcaslicer"]]
       config:
         authentik_host: https://authentik.arsenikki.casa
         kubernetes_ingress_annotations:

@@ -5,6 +5,7 @@
 #   client - a LAN host on DHCP, running a web server that's port-forwarded from the WAN
 #   iotclient - a host on the tagged IoT VLAN (20) of the same LAN segment (vlan 2), like
 #            a Wi-Fi device on the AP's IoT SSID
+#   (client and iotclient also run Avahi and publish a service each, for the mDNS reflector)
 #   remote - a tailnet device out on the internet (vlan 3), using the router as subnet
 #            router and exit node
 # Run: nix build .#checks.x86_64-linux.router -L
@@ -19,6 +20,30 @@ let
       -subj /CN=headscale -addext subjectAltName=DNS:headscale \
       -keyout $out/key.pem -out $out/cert.pem
   '';
+  # An mDNS responder on one interface only (not QEMU's user-mode eth0), publishing
+  # its host name and one service.
+  avahiPublishing = iface: name: type: port: {
+    enable = true;
+    allowInterfaces = [ iface ];
+    ipv6 = false;
+    publish = {
+      enable = true;
+      addresses = true;
+      userServices = true;
+      workstation = false;
+    };
+    extraServiceFiles.test = ''
+      <?xml version="1.0" standalone='no'?>
+      <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+      <service-group>
+        <name>${name}</name>
+        <service>
+          <type>${type}</type>
+          <port>${toString port}</port>
+        </service>
+      </service-group>
+    '';
+  };
   webServer = port: text: {
     wantedBy = [ "multi-user.target" ];
     script = "exec ${pkgs.python3}/bin/python3 -m http.server ${toString port} --directory ${pkgs.writeTextDir "index.html" text}";
@@ -127,6 +152,7 @@ in
         pkgs.headscale
         pkgs.jq
         pkgs.netcat
+        pkgs.tcpdump
       ];
     };
 
@@ -204,6 +230,7 @@ in
               }
             ];
           };
+          mdnsReflector.enable = true;
           localDns = {
             domain = "lab.test";
             wildcard = "192.168.1.222";
@@ -228,6 +255,7 @@ in
         environment.systemPackages = [
           pkgs.jq
           pkgs.netcat
+          pkgs.tcpdump
         ];
       };
 
@@ -240,7 +268,10 @@ in
         useDHCP = true;
       };
       systemd.services.web = webServer 8080 "lan";
+      # A LAN device for IoT to discover (a HomeKit hub, say).
+      services.avahi = avahiPublishing "eth1" "lan-hub" "_hap._tcp" 8080;
       environment.systemPackages = [
+        pkgs.avahi
         pkgs.curl
         pkgs.dnsutils
         pkgs.netcat
@@ -258,7 +289,10 @@ in
       };
       networking.interfaces.iot.useDHCP = true;
       systemd.services.web = webServer 8080 "iot";
+      # An IoT device for the LAN to discover (the printer).
+      services.avahi = avahiPublishing "iot" "lava-printer" "_ipp._tcp" 631;
       environment.systemPackages = [
+        pkgs.avahi
         pkgs.curl
         pkgs.dnsutils
         pkgs.netcat
@@ -332,8 +366,11 @@ in
 
     with subtest("LAN can manage the router and scrape Kea"):
         client.succeed("nc -z -w 3 192.168.1.1 22")
-        # Nothing listens for LLMNR/mDNS on the router (systemd-resolved is off).
-        router.fail("ss -H -tulpn | grep -E ':(5353|5355) '")
+        # Nothing listens for LLMNR on the router (systemd-resolved is off); the only
+        # mDNS listener is Avahi, the reflector.
+        router.fail("ss -H -tulpn | grep -E ':5355 '")
+        router.wait_for_unit("avahi-daemon.service")
+        router.fail("ss -H -tulpn | grep ':5353 ' | grep -v avahi-daemon")
         router.wait_for_open_port(9547)
         client.succeed("curl -fsS --max-time 5 http://192.168.1.1:9547/metrics | grep '^kea_dhcp4' >/dev/null")
 
@@ -394,6 +431,46 @@ in
         router.succeed("journalctl -k | grep -q 'nft-drop-input: .*IN=iot '")
         # The exporter still sees both subnets.
         client.succeed("curl -fsS --max-time 5 http://192.168.1.1:9547/metrics | grep '^kea_dhcp4' >/dev/null")
+
+    with subtest("mDNS: Avahi on the router uses the LAN and IoT only"):
+        router.wait_until_succeeds(
+            "journalctl -u avahi-daemon | grep -q 'Joining mDNS multicast group on interface iot.IPv4'", timeout=60
+        )
+        router.succeed("journalctl -u avahi-daemon | grep -q 'Joining mDNS multicast group on interface br-lan.IPv4'")
+        router.fail("journalctl -u avahi-daemon | grep -E 'multicast group on interface (ppp|tailscale|eth)'")
+        # Watch the WAN (the ISP's end of the PPPoE link) and, as a control, gw's IoT side.
+        isp.succeed("systemd-run --unit=wan-mdns tcpdump -ni ppp0 -U -w /root/wan-mdns.pcap udp port 5353")
+        router.succeed("systemd-run --unit=iot-mdns tcpdump -ni iot -U -w /root/iot-mdns.pcap udp port 5353")
+        isp.wait_until_succeeds("journalctl -u wan-mdns | grep -q 'listening on'", timeout=30)
+        router.wait_until_succeeds("journalctl -u iot-mdns | grep -q 'listening on'", timeout=30)
+
+    # client (untagged) and iotclient (VLAN 20) share the wire but not a VLAN: they
+    # only hear each other's mDNS through gw.
+    with subtest("mDNS: the LAN discovers and resolves an IoT device through gw"):
+        client.wait_for_unit("avahi-daemon.service")
+        client.wait_until_succeeds(
+            "avahi-browse -prt _ipp._tcp"
+            " | grep -q '^=;eth1;IPv4;lava-printer;_ipp._tcp;local;iotclient.local;192.168.20.165;631;'",
+            timeout=120,
+        )
+        client.wait_until_succeeds("avahi-resolve-host-name -4 iotclient.local | grep -q '192.168.20.165'", timeout=60)
+
+    with subtest("mDNS: IoT discovers a LAN device through gw"):
+        iotclient.wait_until_succeeds(
+            "avahi-browse -prt _hap._tcp"
+            " | grep -q '^=;iot;IPv4;lan-hub;_hap._tcp;local;client.local;192.168.1.50;8080;'",
+            timeout=120,
+        )
+
+    with subtest("mDNS: the router publishes nothing, and the WAN gets no mDNS"):
+        client.fail("avahi-resolve-host-name -4 router.local | grep -q .")
+        iotclient.fail("avahi-resolve-host-name -4 router.local | grep -q .")
+        client.fail("avahi-browse -apt | grep -i router")
+        router.succeed("systemctl stop iot-mdns")
+        router.succeed("tcpdump -nr /root/iot-mdns.pcap | grep -q 5353")
+        isp.succeed("systemctl stop wan-mdns")
+        isp.succeed("test -s /root/wan-mdns.pcap")
+        isp.succeed("test -z \"$(tcpdump -nr /root/wan-mdns.pcap)\"")
 
     with subtest("Unbound comes back by itself if it dies"):
         router.succeed("systemctl kill --signal=SIGKILL unbound.service")

@@ -21,11 +21,11 @@ input_boolean:
 
 rest_command:
   snapmaker_u1_queue_start:
-    url: http://192.168.1.113:7125/server/job_queue/start
+    url: http://192.168.20.165:7125/server/job_queue/start
     method: POST
 
 rest:
-  - resource: http://192.168.1.113:7125/server/job_queue/status
+  - resource: http://192.168.20.165:7125/server/job_queue/status
     scan_interval: 30
     sensor:
       - name: Snapmaker U1 queue

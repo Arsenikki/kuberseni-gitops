@@ -54,6 +54,13 @@ run_unit() {
     --setenv=PATH=/run/current-system/sw/bin:/run/wrappers/bin --working-directory=/tmp $*"
 }
 
+# Internet from this machine, through gw. ping isn't installed everywhere (agent pods
+# lack it, which made a good deploy look broken on 2026-12-07), so fall back to HTTPS.
+internet_ok() {
+  if command -v ping >/dev/null 2>&1 && ping -c1 -W3 1.1.1.1 >/dev/null 2>&1; then return 0; fi
+  curl -s -o /dev/null --max-time 5 https://1.1.1.1 || curl -s -o /dev/null --max-time 5 https://github.com
+}
+
 # What "still works" means before a change is made permanent. The ping from here
 # goes through the router when deploying gw.
 checks="! systemctl is-active -q deploy-test && test -e /run/deploy-ok \
@@ -84,7 +91,7 @@ for _ in $(seq 1 30); do
     else echo unknown; fi" 2>/dev/null || echo unreachable)
   case $state in
     ok)
-      if [ "$host" = gw ] && ! ping -c1 -W3 1.1.1.1 >/dev/null 2>&1; then
+      if [ "$host" = gw ] && ! internet_ok; then
         echo "gw is up but this machine can't reach the internet through it; not confirming" >&2
         sleep 10
         continue
