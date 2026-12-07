@@ -1,0 +1,34 @@
+---
+# orca.arsenikki.casa: INTERNAL ONLY (LAN / Tailscale), Authentik forward-auth
+# in front. Same pattern as chrome. The Selkies stream is a WebSocket on the
+# same port, and the upgrade is an HTTP GET, so forward-auth covers it too.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: orcaslicer
+  namespace: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+  annotations:
+    kubernetes.io/tls-acme: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Internal only: no public DNS record.
+    external-dns/is-public: "false"
+    traefik.ingress.kubernetes.io/router.middlewares: authentik-forward-auth@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: orca.arsenikki.casa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: orcaslicer
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - orca.arsenikki.casa
+      secretName: orcaslicer-tls

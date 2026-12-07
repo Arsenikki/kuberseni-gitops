@@ -1,0 +1,21 @@
+---
+# OrcaSlicer's /config: the app's home, with its printer/filament/process
+# presets under .config/OrcaSlicer, plus uploaded models.
+#
+# Not labelled for any Longhorn recurring/offsite backup: the presets that
+# matter are meant to live in git (exported from the GUI), so this volume is
+# rebuildable.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orcaslicer-config
+  namespace: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi

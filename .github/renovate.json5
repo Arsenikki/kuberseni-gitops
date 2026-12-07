@@ -210,6 +210,17 @@
       "groupName": "paseo-homelab",
       "addLabels": ["own-app/paseo-homelab"]
     },
+    // linuxserver images tag as vX.Y.Z-lsNN. Docker versioning reads "-lsNN" as a
+    // compatibility suffix that must match exactly, so the image would never be bumped.
+    // Regex versioning makes lsNN the build number. timestamp-optional (as for ARC
+    // above) so a missing release timestamp doesn't leave the update pending forever.
+    {
+      "description": ["linuxserver vX.Y.Z-lsNN tags (orcaslicer)"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["lscr.io/linuxserver/orcaslicer"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
     // commit message topics
     {
       "matchDatasources": ["helm"],
