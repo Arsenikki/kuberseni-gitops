@@ -34,6 +34,7 @@ let
     lanIf
     iotIf
   ];
+  mdnsIfSet = lib.concatMapStringsSep ", " (i: "\"${i}\"") mdnsIfs;
   ports = ps: lib.concatMapStringsSep ", " toString ps;
 
   ts = cfg.tailscale;
@@ -382,7 +383,7 @@ in
               ${lib.optionalString mdns.enable ''
                 # mDNS for the reflector, from the LAN and IoT only (not in lan_input,
                 # which the tailnet shares). Before the multicast drop below.
-                iifname { ${lib.concatMapStringsSep ", " (i: ""${i}"") mdnsIfs} } udp dport 5353 accept
+                iifname { ${mdnsIfSet} } udp dport 5353 accept
               ''}
               ${lib.optionalString ts.enable ''
                 iifname "${tsIf}" jump lan_input
