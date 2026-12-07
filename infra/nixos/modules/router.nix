@@ -10,7 +10,10 @@
 #     allowed. The tailnet's own policy decides which peers may use them.
 #   - IoT (optional, a tagged VLAN on br-lan): IoT -> WAN is allowed and masqueraded;
 #     LAN and tailnet -> IoT are allowed; IoT -> LAN/tailnet only as replies. The
-#     router accepts only DHCP, DNS and ICMP from IoT.
+#     router accepts only DHCP, DNS, ICMP (and mDNS, below) from IoT.
+#   - mDNS reflector (optional, needs IoT): Avahi on the router repeats mDNS between
+#     the LAN and IoT, so discovery works across them. The router accepts UDP 5353
+#     from those two interfaces only; nothing is reflected to the WAN or the tailnet.
 #   - Drops are logged (rate-limited) to the kernel log with an "nft-drop-" prefix.
 { config, lib, ... }:
 let
@@ -25,6 +28,13 @@ let
   iot = cfg.iot;
   # The IoT VLAN's interface (a VLAN device on br-lan).
   iotIf = "iot";
+  mdns = cfg.mdnsReflector;
+  # The interfaces Avahi reflects between.
+  mdnsIfs = [
+    lanIf
+    iotIf
+  ];
+  mdnsIfSet = lib.concatMapStringsSep ", " (i: "\"${i}\"") mdnsIfs;
   ports = ps: lib.concatMapStringsSep ", " toString ps;
 
   ts = cfg.tailscale;
@@ -209,6 +219,11 @@ in
       };
     };
 
+    mdnsReflector.enable = lib.mkEnableOption ''
+      an mDNS reflector (Avahi) between the LAN and the IoT VLAN, so each side can
+      discover the other's devices (Cast, AirPlay, HomeKit, printers). The router
+      publishes nothing itself and never listens on the WAN or the tailnet'';
+
     portForwards = mkOption {
       type = types.listOf (
         types.submodule {
@@ -334,6 +349,10 @@ in
           assertion = !iot.enable || iot.vlanId != 1;
           message = "homelab.router.iot.vlanId: 1 is the LAN's Kea subnet id";
         }
+        {
+          assertion = !mdns.enable || iot.enable;
+          message = "homelab.router.mdnsReflector needs homelab.router.iot (it reflects between the LAN and IoT)";
+        }
       ];
 
     boot.kernel.sysctl = {
@@ -361,6 +380,11 @@ in
               iifname "lo" accept
               iifname "${lanIf}" jump lan_input
               ${lib.optionalString iot.enable ''iifname "${iotIf}" jump iot_input''}
+              ${lib.optionalString mdns.enable ''
+                # mDNS for the reflector, from the LAN and IoT only (not in lan_input,
+                # which the tailnet shares). Before the multicast drop below.
+                iifname { ${mdnsIfSet} } udp dport 5353 accept
+              ''}
               ${lib.optionalString ts.enable ''
                 iifname "${tsIf}" jump lan_input
                 # Direct (peer-to-peer) WireGuard connections instead of DERP relays.
@@ -384,7 +408,7 @@ in
               ${lib.optionalString (cfg.lan.allowedTCPPorts != [ ]) "tcp dport { ${ports cfg.lan.allowedTCPPorts} } accept"}
             }
 
-            # IoT gets DHCP, DNS and ICMP from the router, nothing else (no SSH, no exporters).
+            # IoT gets DHCP, DNS and ICMP from the router (plus mDNS, see input), nothing else.
             chain iot_input {
               meta l4proto icmp accept
               udp dport 67 accept
@@ -678,6 +702,26 @@ in
         tsFlags
         ++ lib.optional (ts.loginServer != null) "--login-server=${ts.loginServer}";
       extraSetFlags = tsFlags;
+    };
+
+    # mDNS reflector. Avahi binds 0.0.0.0:5353 but only joins the multicast group on,
+    # sends on and accepts packets from allowInterfaces; the firewall above drops 5353
+    # from everywhere else anyway. It reflects every service type, both ways.
+    services.avahi = lib.mkIf mdns.enable {
+      enable = true;
+      reflector = true;
+      allowInterfaces = mdnsIfs;
+      denyInterfaces = [ wanIf ] ++ lib.optional ts.enable tsIf;
+      allowPointToPoint = false;
+      ipv4 = true;
+      # The stack is IPv4 only.
+      ipv6 = false;
+      wideArea = false;
+      # Publish nothing about the router (no hostname, addresses or workstation record).
+      publish.enable = false;
+      nssmdns4 = false;
+      # The nftables ruleset is the firewall (networking.firewall is off).
+      openFirewall = false;
     };
 
     services.prometheus.exporters.kea = {
