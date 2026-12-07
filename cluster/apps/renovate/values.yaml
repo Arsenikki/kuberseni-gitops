@@ -24,7 +24,7 @@ renovate:
   # Comma-separated, no spaces. The app/tool repos extend the shared preset
   # .github/renovate/app.json5 from their own renovate.json; paseo-homelab's
   # also bumps the agy-acp-muzzle pin (version + SHA256) in its Dockerfile.
-  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab,Arsenikki/jeeves,Arsenikki/digests,Arsenikki/resepti,Arsenikki/coachi,Arsenikki/agy-acp-muzzle,Arsenikki/paseo-jeeves-plugin,Arsenikki/send-it"
+  mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab,Arsenikki/jeeves,Arsenikki/digests,Arsenikki/resepti,Arsenikki/coachi,Arsenikki/agy-acp-muzzle,Arsenikki/send-it"
   mendRnvSyncOnStartup: "true"
   # Hourly full scan (CE default) — matches the hosted app's cadence.
   mendRnvCronJobSchedulerAll: "0 * * * *"
