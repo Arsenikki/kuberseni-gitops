@@ -131,6 +131,54 @@
                   "type": "conditional",
                   "conditions": [
                     {
+                      "condition": "or",
+                      "conditions": [
+                        {
+                          "condition": "state",
+                          "entity": "sensor.snapmaker_u1_print_state",
+                          "state": [
+                            "printing",
+                            "paused"
+                          ]
+                        },
+                        {
+                          "condition": "and",
+                          "conditions": [
+                            {
+                              "condition": "state",
+                              "entity": "input_boolean.snapmaker_u1_plate_clear",
+                              "state": "off"
+                            },
+                            {
+                              "condition": "state",
+                              "entity": "sensor.snapmaker_u1_print_state",
+                              "state": [
+                                "complete",
+                                "cancelled",
+                                "error"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "chip": {
+                    "type": "template",
+                    "icon": "mdi:printer-3d-nozzle",
+                    "entity": "sensor.snapmaker_u1_print_state",
+                    "tap_action": {
+                      "action": "navigate",
+                      "navigation_path": "#printer"
+                    },
+                    "icon_color": "{{ 'orange' if is_state('sensor.snapmaker_u1_print_state', 'paused') else 'amber' }}",
+                    "content": "{% set st = states('sensor.snapmaker_u1_print_state') %}{% if st == 'printing' %}{{ states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int }}%{% elif st == 'paused' %}Paused{% else %}Remove print{% endif %}"
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
                       "condition": "state",
                       "entity": "sensor.philips_air_purifier_pm2_5",
                       "state_not": "unavailable"
@@ -1013,28 +1061,6 @@
                 {
                   "type": "custom:bubble-card",
                   "card_type": "separator",
-                  "name": "Air",
-                  "icon": "mdi:air-filter"
-                },
-                {
-                  "type": "custom:bubble-card",
-                  "card_type": "button",
-                  "button_type": "slider",
-                  "entity": "fan.philips_air_purifier",
-                  "name": "Air purifier",
-                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
-                  "sub_button": [
-                    {
-                      "entity": "sensor.philips_air_purifier_pm2_5",
-                      "icon": "mdi:blur",
-                      "state_content": "state",
-                      "show_background": false
-                    }
-                  ]
-                },
-                {
-                  "type": "custom:bubble-card",
-                  "card_type": "separator",
                   "name": "Media",
                   "icon": "mdi:television"
                 },
@@ -1457,6 +1483,57 @@
                   "grid_options": {
                     "columns": 6
                   }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Printer",
+                  "icon": "mdi:printer-3d"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.snapmaker_u1_print_state",
+                  "name": "Snapmaker U1",
+                  "icon": "mdi:printer-3d-nozzle",
+                  "force_icon": true,
+                  "scrolling_effect": false,
+                  "state_content": [
+                    "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.snapmaker_u1_current_layer') }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
+                  ],
+                  "button_action": {
+                    "tap_action": {
+                      "action": "navigate",
+                      "navigation_path": "#printer"
+                    }
+                  },
+                  "tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "#printer"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Air",
+                  "icon": "mdi:air-filter"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "fan.philips_air_purifier",
+                  "name": "Air purifier",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "sensor.philips_air_purifier_pm2_5",
+                      "icon": "mdi:blur",
+                      "state_content": "state",
+                      "show_background": false
+                    }
+                  ]
                 }
               ]
             },
@@ -2538,6 +2615,309 @@
                       "condition": "state",
                       "entity": "input_boolean.music_living_room_display",
                       "state": "on"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#printer",
+              "name": "Snapmaker U1",
+              "icon": "mdi:printer-3d",
+              "entity": "switch.snapmaker_u1_work_light",
+              "button_type": "switch",
+              "open_action": {
+                "action": "perform-action",
+                "perform_action": "script.snapmaker_u1_view_open"
+              },
+              "close_action": {
+                "action": "perform-action",
+                "perform_action": "script.snapmaker_u1_view_close"
+              },
+              "cards": [
+                {
+                  "type": "picture-entity",
+                  "entity": "camera.snapmaker_u1_webcam",
+                  "camera_view": "live",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "none"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.snapmaker_u1_print_state",
+                  "name": "Snapmaker U1",
+                  "icon": "mdi:printer-3d-nozzle",
+                  "force_icon": true,
+                  "scrolling_effect": false,
+                  "state_content": [
+                    "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.snapmaker_u1_current_layer') }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
+                  ],
+                  "button_action": {
+                    "tap_action": {
+                      "action": "navigate",
+                      "navigation_path": "#printer"
+                    }
+                  },
+                  "tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "#printer"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Temperatures",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.snapmaker_u1_t0_nozzle_temperature",
+                  "name": "Nozzle",
+                  "icon": "mdi:printer-3d-nozzle-heat",
+                  "grid_options": {
+                    "columns": 4
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.snapmaker_u1_bed_temperature",
+                  "name": "Bed",
+                  "icon": "mdi:radiator",
+                  "grid_options": {
+                    "columns": 4
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "state",
+                  "entity": "sensor.snapmaker_u1_cavity",
+                  "name": "Chamber",
+                  "icon": "mdi:thermometer",
+                  "grid_options": {
+                    "columns": 4
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Controls",
+                  "icon": "mdi:gesture-tap"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "name",
+                  "entity": "button.snapmaker_u1_pause_print",
+                  "name": "Pause",
+                  "icon": "mdi:pause",
+                  "grid_options": {
+                    "columns": 4
+                  },
+                  "button_action": {
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "button.press",
+                      "target": {
+                        "entity_id": "button.snapmaker_u1_pause_print"
+                      }
+                    }
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "button.press",
+                    "target": {
+                      "entity_id": "button.snapmaker_u1_pause_print"
+                    }
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.snapmaker_u1_print_state",
+                      "state": [
+                        "printing"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "name",
+                  "entity": "button.snapmaker_u1_resume_print",
+                  "name": "Resume",
+                  "icon": "mdi:play",
+                  "grid_options": {
+                    "columns": 4
+                  },
+                  "button_action": {
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "button.press",
+                      "target": {
+                        "entity_id": "button.snapmaker_u1_resume_print"
+                      }
+                    }
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "button.press",
+                    "target": {
+                      "entity_id": "button.snapmaker_u1_resume_print"
+                    }
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.snapmaker_u1_print_state",
+                      "state": [
+                        "paused"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "name",
+                  "entity": "button.snapmaker_u1_cancel_print",
+                  "name": "Cancel",
+                  "icon": "mdi:stop",
+                  "grid_options": {
+                    "columns": 4
+                  },
+                  "button_action": {
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "button.press",
+                      "target": {
+                        "entity_id": "button.snapmaker_u1_cancel_print"
+                      },
+                      "confirmation": {
+                        "text": "Cancel the print?"
+                      }
+                    }
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "button.press",
+                    "target": {
+                      "entity_id": "button.snapmaker_u1_cancel_print"
+                    },
+                    "confirmation": {
+                      "text": "Cancel the print?"
+                    }
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.snapmaker_u1_print_state",
+                      "state": [
+                        "printing",
+                        "paused"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "name",
+                  "entity": "script.snapmaker_u1_plate_cleared",
+                  "name": "Plate cleared",
+                  "icon": "mdi:check-circle-outline",
+                  "grid_options": {
+                    "columns": 6
+                  },
+                  "button_action": {
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "script.snapmaker_u1_plate_cleared"
+                    }
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.snapmaker_u1_plate_cleared"
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.snapmaker_u1_plate_clear",
+                      "state": "off"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.snapmaker_u1_print_state",
+                      "state": [
+                        "complete",
+                        "cancelled",
+                        "error"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "separator",
+                  "name": "Queue",
+                  "icon": "mdi:tray-full"
+                },
+                {
+                  "type": "markdown",
+                  "content": "{% set jobs = state_attr('sensor.snapmaker_u1_queue', 'queued_jobs') or [] %}{% if jobs %}{% for j in jobs %}{{ loop.index }}. {{ j.filename | regex_replace('\\\\.gcode$', '') }}\n{% endfor %}{% else %}Nothing queued. Send jobs to the printer's queue (Fluidd, or the slicing pipeline).{% endif %}"
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "name",
+                  "entity": "script.snapmaker_u1_start_next",
+                  "name": "Start next job",
+                  "icon": "mdi:play-circle",
+                  "grid_options": {
+                    "columns": 6
+                  },
+                  "button_action": {
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "script.snapmaker_u1_start_next",
+                      "confirmation": {
+                        "text": "Is the plate clear? This starts the next queued job."
+                      }
+                    }
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.snapmaker_u1_start_next",
+                    "confirmation": {
+                      "text": "Is the plate clear? This starts the next queued job."
+                    }
+                  },
+                  "visibility": [
+                    {
+                      "condition": "numeric_state",
+                      "entity": "sensor.snapmaker_u1_queue",
+                      "above": 0
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.snapmaker_u1_print_state",
+                      "state": [
+                        "standby",
+                        "complete",
+                        "cancelled",
+                        "error"
+                      ]
                     }
                   ]
                 }
