@@ -1,0 +1,345 @@
+{
+  "title": "Homelab",
+  "views": [
+    {
+      "type": "sections",
+      "title": "Homelab",
+      "path": "homelab",
+      "icon": "mdi:server-network",
+      "theme": "Nixie",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Infrastructure",
+              "icon": "mdi:server-network",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.argocd",
+              "name": "ArgoCD",
+              "icon": "mdi:rocket-launch",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.argocd', 'on') else 'OFFLINE' }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://argocd.arsenikki.casa"
+                }
+              },
+              "tap_action": {
+                "action": "url",
+                "url_path": "https://argocd.arsenikki.casa"
+              },
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.argocd', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.authentik",
+              "name": "Authentik",
+              "icon": "mdi:shield-account",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.authentik', 'on') else 'OFFLINE' }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://authentik.arsenikki.casa"
+                }
+              },
+              "tap_action": {
+                "action": "url",
+                "url_path": "https://authentik.arsenikki.casa"
+              },
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.authentik', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.longhorn",
+              "name": "Longhorn",
+              "icon": "mdi:database",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.longhorn', 'on') else 'OFFLINE' }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://longhorn.arsenikki.casa"
+                }
+              },
+              "tap_action": {
+                "action": "url",
+                "url_path": "https://longhorn.arsenikki.casa"
+              },
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.longhorn', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.plex_server",
+              "name": "Plex",
+              "icon": "mdi:plex",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.plex_server', 'on') else 'OFFLINE' }}"
+              ],
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.plex_server', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.opnsense",
+              "name": "Router (gw)",
+              "icon": "mdi:router-network",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.opnsense', 'on') else 'OFFLINE' }}"
+              ],
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.opnsense', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.truenas",
+              "name": "TrueNAS",
+              "icon": "mdi:nas",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.truenas', 'on') else 'OFFLINE' }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://truenas.arsenikki.casa"
+                }
+              },
+              "tap_action": {
+                "action": "url",
+                "url_path": "https://truenas.arsenikki.casa"
+              },
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.truenas', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.proxmox_router",
+              "name": "Proxmox router",
+              "icon": "mdi:server",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.proxmox_router', 'on') else 'OFFLINE' }}"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://router.proxmox.arsenikki.casa:8006"
+                }
+              },
+              "tap_action": {
+                "action": "url",
+                "url_path": "https://router.proxmox.arsenikki.casa:8006"
+              },
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.proxmox_router', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.proxmox_minipc",
+              "name": "Proxmox mini PC",
+              "icon": "mdi:server",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.proxmox_minipc', 'on') else 'OFFLINE' }}"
+              ],
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.proxmox_minipc', 'on') else '#ff4d4d' }} !important; }"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.proxmox_nas",
+              "name": "Proxmox NAS",
+              "icon": "mdi:server",
+              "grid_options": {
+                "columns": 6
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.proxmox_nas', 'on') else 'OFFLINE' }}"
+              ],
+              "styles": ".bubble-icon { color: {{ 'var(--primary-color)' if is_state('binary_sensor.proxmox_nas', 'on') else '#ff4d4d' }} !important; }"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Screens",
+              "icon": "mdi:tablet-dashboard",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.kitchen_tablet_connectivity",
+              "name": "Kitchen tablet",
+              "icon": "mdi:tablet",
+              "grid_options": {
+                "columns": 12
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.kitchen_tablet_connectivity', 'on') else 'Offline' }} · seen {% set t = states('sensor.kitchen_tablet_last_seen') | as_datetime %}{% if t is none %}?{% elif (now() - t).total_seconds() < 120 %}just now{% else %}{{ relative_time(t) }} ago{% endif %}"
+              ],
+              "sub_button": [
+                {
+                  "entity": "sensor.kitchen_tablet_battery",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "{{ 'mdi:battery-charging' if is_state('binary_sensor.kitchen_tablet_charging', 'on') else 'mdi:battery' }}"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.bedroom_tablet_connectivity",
+              "name": "Bedroom tablet",
+              "icon": "mdi:tablet",
+              "grid_options": {
+                "columns": 12
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.bedroom_tablet_connectivity', 'on') else 'Offline' }} · seen {% set t = states('sensor.bedroom_tablet_last_seen') | as_datetime %}{% if t is none %}?{% elif (now() - t).total_seconds() < 120 %}just now{% else %}{{ relative_time(t) }} ago{% endif %}"
+              ],
+              "sub_button": [
+                {
+                  "entity": "sensor.bedroom_tablet_battery",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "{{ 'mdi:battery-charging' if is_state('binary_sensor.bedroom_tablet_charging', 'on') else 'mdi:battery' }}"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "binary_sensor.living_room_projector_connectivity",
+              "name": "Projector",
+              "icon": "mdi:projector",
+              "grid_options": {
+                "columns": 12
+              },
+              "state_content": [
+                "{{ 'Online' if is_state('binary_sensor.living_room_projector_connectivity', 'on') else 'Offline' }} · seen {% set t = states('sensor.living_room_projector_last_seen') | as_datetime %}{% if t is none %}?{% elif (now() - t).total_seconds() < 120 %}just now{% else %}{{ relative_time(t) }} ago{% endif %}"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "ArgoCD",
+              "icon": "mdi:rocket-launch",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.argocd_apps",
+              "name": "Apps",
+              "icon": "mdi:rocket-launch",
+              "grid_options": {
+                "columns": 12
+              },
+              "state_content": [
+                "{% set items = state_attr('sensor.argocd_apps', 'items') or [] %}{% set ns = namespace(d=0, o=0) %}{% for a in items %}{% if a.status.get('health', {}).get('status', 'Healthy') != 'Healthy' %}{% set ns.d = ns.d + 1 %}{% endif %}{% if a.status.get('sync', {}).get('status', '') != 'Synced' %}{% set ns.o = ns.o + 1 %}{% endif %}{% endfor %}{{ items | count }} apps · {{ ns.d }} not healthy · {{ ns.o }} out of sync"
+              ],
+              "button_action": {
+                "tap_action": {
+                  "action": "url",
+                  "url_path": "https://argocd.arsenikki.casa"
+                }
+              }
+            },
+            {
+              "type": "markdown",
+              "content": "{% set items = state_attr('sensor.argocd_apps', 'items') or [] %}{% set ns = namespace(rows='') %}{% for a in items | sort(attribute='metadata.name') %}{% set h = a.status.get('health', {}).get('status', 'Healthy') %}{% set sy = a.status.get('sync', {}).get('status', 'Unknown') %}{% if h != 'Healthy' or sy != 'Synced' %}{% set ns.rows = ns.rows ~ '| ' ~ a.metadata.name ~ ' | ' ~ sy ~ ' | ' ~ h ~ ' |\n' %}{% endif %}{% endfor %}{% if ns.rows %}| App | Sync | Health |\n|:--|:--:|:--:|\n{{ ns.rows }}{% else %}All apps synced and healthy.{% endif %}"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Updates",
+              "icon": "mdi:update",
+              "heading_style": "title"
+            },
+            {
+              "type": "markdown",
+              "content": "{% set u = states.update | selectattr('state', 'eq', 'on') | list %}{% if u %}| Update | Installed | Latest |\n|:--|:--|:--|\n{% for x in u | sort(attribute='name') %}| {{ x.name | replace(' Firmware', '') | replace(' firmware', '') }} | {{ x.attributes.installed_version }} | {{ x.attributes.latest_version }} |\n{% endfor %}{% else %}Everything is up to date.{% endif %}"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Unavailable",
+              "icon": "mdi:alert-circle-outline",
+              "heading_style": "title"
+            },
+            {
+              "type": "markdown",
+              "content": "{% set u = states | selectattr('state', 'eq', 'unavailable') | selectattr('domain', 'in', ['light', 'switch', 'sensor', 'binary_sensor', 'media_player', 'fan']) | rejectattr('entity_id', 'search', 'plex_') | rejectattr('entity_id', 'eq', 'sensor.kitchen_recipe') | list %}{% if u %}{% for x in u | sort(attribute='name') %}- {{ x.name }}\n{% endfor %}{% else %}Nothing unavailable.{% endif %}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

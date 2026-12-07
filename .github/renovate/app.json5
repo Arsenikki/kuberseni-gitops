@@ -1,0 +1,70 @@
+// Shared Renovate policy for our app and tool repos (jeeves, digests, resepti,
+// coachi, agy-acp-muzzle, paseo-homelab, paseo-jeeves-plugin, send-it). Each
+// repo's renovate.json only extends this:
+//   {"extends": ["github>Arsenikki/kuberseni-gitops//.github/renovate/app.json5"]}
+// plus anything repo-specific (e.g. paseo-homelab's custom managers).
+// kuberseni-gitops itself uses .github/renovate.json5, not this preset.
+//
+// Releases: the repos release with semantic-release, where fix: cuts a patch
+// release and chore:/ci: release nothing. So updates of what ships (runtime
+// dependencies, base images) are fix(deps) and get released + deployed when
+// merged; dev tooling is chore(deps) and Actions are ci(deps).
+//
+// Cost: the private repos pay per CI minute, so non-major updates come as at
+// most two grouped PRs a week (runtime, other), plus one for Actions.
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":dependencyDashboard"
+  ],
+  "timezone": "Europe/Helsinki",
+  "schedule": ["before 6am on monday"],
+  // Same stability buffer as kuberseni-gitops: skip releases younger than 3 days.
+  "minimumReleaseAge": "3 days",
+  // Branch protection isn't available on the private repos, so GitHub's native
+  // auto-merge can't wait for checks; Renovate merges itself once CI is green.
+  "platformAutomerge": false,
+  "postUpdateOptions": ["gomodTidy"],
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null,
+    "addLabels": ["security"]
+  },
+  "packageRules": [
+    {
+      "description": ["What ships: npm/Go/Python runtime deps and Dockerfile images release as fix(deps)"],
+      "matchDepTypes": ["dependencies", "require", "project.dependencies", "final", "stage"],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": ["One weekly PR for non-major runtime updates"],
+      "matchDepTypes": ["dependencies", "require", "project.dependencies", "final", "stage"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "runtime dependencies (non-major)",
+      "groupSlug": "runtime-non-major"
+    },
+    {
+      "description": ["One weekly PR for all other non-major updates (dev deps, tooling)"],
+      "matchDepTypes": ["!dependencies", "!require", "!project.dependencies", "!final", "!stage"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "dev dependencies (non-major)",
+      "groupSlug": "dev-non-major"
+    },
+    {
+      "description": ["GitHub Actions are ci(deps)"],
+      "matchManagers": ["github-actions"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": ["Non-major Actions: one PR, merged automatically once CI passes (majors get their own PR)"],
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github actions",
+      "groupSlug": "github-actions",
+      "automerge": true
+    }
+  ]
+}

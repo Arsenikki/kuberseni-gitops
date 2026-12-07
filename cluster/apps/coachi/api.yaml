@@ -1,7 +1,6 @@
 ---
-# coachi API + embedded PWA. Serves the installable frontend and drives the
-# in-cluster Paseo daemon (coachi-paseo) to run coaching agents. Also runs the
-# scheduler (daily readiness / weekly review → Telegram).
+# coachi API + embedded PWA. Pure data plane: logs workouts, derives progress,
+# exposes /api/health/* ingest and /api/sync/* endpoints, and serves the PWA.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -10,8 +9,6 @@ metadata:
   labels:
     app.kubernetes.io/part-of: coachi
 spec:
-  # Single replica: it owns the coaching scheduler cron. Scale reads separately
-  # if ever needed, but keep exactly one scheduler.
   replicas: 1
   selector:
     matchLabels:
@@ -31,9 +28,10 @@ spec:
             - sh
             - -c
             - "until pg_isready -h coachi-postgres -U coachi -d coachi; do echo waiting for db; sleep 2; done"
+      priorityClassName: kuberseni-low
       containers:
         - name: api
-          image: ghcr.io/arsenikki/coachi:0.1.22
+          image: ghcr.io/arsenikki/coachi:0.3.1
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/coachi", "serve"]
           env:
@@ -48,24 +46,6 @@ spec:
               valueFrom: { configMapKeyRef: { name: coachi-config, key: HTTP_ADDR } }
             - name: ALLOWED_ORIGINS
               valueFrom: { configMapKeyRef: { name: coachi-config, key: ALLOWED_ORIGINS } }
-            - name: PASEO_HOST
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: PASEO_HOST } }
-            - name: PASEO_PORT
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: PASEO_PORT } }
-            - name: COACHING_CWD
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: COACHING_CWD } }
-            - name: COACH_PROVIDER
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: COACH_PROVIDER } }
-            - name: SCHEDULE_ENABLED
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: SCHEDULE_ENABLED } }
-            - name: SCHEDULE_DAILY_CRON
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: SCHEDULE_DAILY_CRON } }
-            - name: SCHEDULE_WEEKLY_CRON
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: SCHEDULE_WEEKLY_CRON } }
-            - name: SCHEDULE_TZ
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: SCHEDULE_TZ } }
-            - name: FREDDY_REDIRECT_URL
-              valueFrom: { configMapKeyRef: { name: coachi-config, key: FREDDY_REDIRECT_URL } }
             - name: S3_ENDPOINT
               valueFrom: { configMapKeyRef: { name: coachi-config, key: S3_ENDPOINT } }
             - name: S3_BUCKET
@@ -82,16 +62,6 @@ spec:
                 secretKeyRef:
                   name: coachi-secrets
                   key: S3_SECRET_KEY
-            - name: TELEGRAM_BOT_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: coachi-secrets
-                  key: TELEGRAM_BOT_TOKEN
-            - name: TELEGRAM_CHAT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: coachi-secrets
-                  key: TELEGRAM_CHAT_ID
             # Static bearer token for the DIY Apple Health ingest (/api/health/*).
             # Set → those endpoints activate; the iOS Shortcut posts with it.
             - name: HEALTH_INGEST_TOKEN
@@ -99,6 +69,12 @@ spec:
                 secretKeyRef:
                   name: coachi-secrets
                   key: HEALTH_INGEST_TOKEN
+            # Static bearer token for external template/session sync (/api/sync/*).
+            - name: SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: coachi-secrets
+                  key: SYNC_TOKEN
           ports:
             - containerPort: 8080
               name: http

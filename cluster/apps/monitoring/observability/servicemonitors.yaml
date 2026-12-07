@@ -7,7 +7,9 @@
 # the Prometheus/Alloy targets page). A non-matching ServiceMonitor scrapes nothing
 # (harmless), it does not error.
 
-# Traefik — metrics entrypoint on :9100 (enabled in cluster/apps/traefik/values.yaml).
+# Traefik — metrics entrypoint on :9100, exposed by the chart's `traefik-metrics`
+# ClusterIP Service (metrics.prometheus.service in cluster/apps/traefik/values.yaml).
+# The main `traefik` Service is the public LoadBalancer and has no metrics port.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -19,13 +21,15 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: traefik
+      app.kubernetes.io/component: metrics
   endpoints:
     - port: metrics
       scheme: http
       interval: 30s
 ---
-# ArgoCD — metrics services (argocd-metrics, argocd-server-metrics, argocd-repo-server)
-# expose a `metrics` port by default.
+# ArgoCD — the *-metrics Services (application-controller, server, repo-server; enabled
+# by `metrics.enabled` in cluster/bootstrap/argocd/values.yaml) name their port
+# `http-metrics`. The other argocd Services have no such port, so they're skipped.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -40,11 +44,11 @@ spec:
         operator: In
         values: [argocd]
   endpoints:
-    - port: metrics
+    - port: http-metrics
       scheme: http
       interval: 30s
 ---
-# cert-manager — metrics on :9402 (service port name tcp-prometheus-servlet).
+# cert-manager — metrics on :9402 (the chart's Service names the port http-metrics).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -58,7 +62,7 @@ spec:
       app.kubernetes.io/name: cert-manager
       app.kubernetes.io/component: controller
   endpoints:
-    - port: tcp-prometheus-servlet
+    - port: http-metrics
       scheme: http
       interval: 30s
 ---
@@ -106,3 +110,53 @@ spec:
     - port: hubble-metrics
       scheme: http
       interval: 30s
+---
+# Mimir compactor — only the staleness signals for the bucket index and block
+# cleanup (they went silent when the bucket index got corrupted on 2026-11-03).
+# Keep list is narrow on purpose: every series counts against the tenant limit.
+# `up` is kept as a safety net (Alloy generates it itself anyway).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: mimir-compactor
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [monitoring]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mimir
+      app.kubernetes.io/component: compactor
+  endpoints:
+    - port: http-metrics
+      scheme: http
+      interval: 60s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          action: keep
+          regex: "cortex_bucket_index_last_successful_update_timestamp_seconds|cortex_compactor_block_cleanup_last_successful_run_timestamp_seconds|cortex_compactor_last_successful_run_timestamp_seconds|up"
+---
+# Alloy metrics — cluster gossip health and peer count so persistent memberlist
+# degradation or split-brain is caught (transient blips are ignored by `for: 10m`).
+# Keep list is narrow on purpose (~16 series across 2 pods). Port `http-metrics`
+# matches the ClusterIP Service only (the `-cluster` headless Service uses `http`).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: k8s-monitoring-alloy-metrics
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [monitoring]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy-metrics
+      app.kubernetes.io/instance: k8s-monitoring-alloy-metrics
+  endpoints:
+    - port: http-metrics
+      scheme: http
+      interval: 60s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          action: keep
+          regex: "cluster_node_gossip_health_score|cluster_node_peers|cluster_node_gossip_alive_peers|cluster_ready_for_traffic|cluster_transport_stream_tx_packets_failed_total|up"

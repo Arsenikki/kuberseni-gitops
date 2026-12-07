@@ -44,9 +44,12 @@ spec:
                 labelSelector:
                   matchLabels:
                     app.kubernetes.io/part-of: paseo-homelab
+      # Tier: see cluster/apps/priority-classes. Serves the 06:30 digest and app
+      # agents; it can wait Pending while a worker is drained.
+      priorityClassName: kuberseni-low
       containers:
         - name: paseo
-          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-9
+          image: ghcr.io/arsenikki/paseo-homelab:0.17.3
           imagePullPolicy: Always
           env:
             - name: PASEO_HOME
@@ -85,10 +88,17 @@ spec:
             - name: RESEPTI_MCP_URL
               value: http://resepti-mcp.resepti.svc.cluster.local:9090
             # Lock agy to --sandbox on this shared app instance: untrusted-input app
-            # agents (e.g. the resepti importer) get MCP + WebFetch but no arbitrary
+            # agents (e.g. the resepti cooking assistant) get MCP + WebFetch but no arbitrary
             # shell/exec. (paseo-generic leaves this unset so its debug shell is full.)
             - name: AGY_FORCE_SANDBOX
               value: "1"
+            # AGY_FORCE_SANDBOX only wraps the legacy `agy` CLI; when apps use
+            # `agy-muzzle` in open mode (to keep MCP servers that AGY_LOCKDOWN=1
+            # strips), disable shell/edit/write/web-search/subagent built-ins here
+            # so app agents stay bounded to MCP + read_url_content (mirrors
+            # resepti-workspace.yaml).
+            - name: AGY_ACP_MUZZLE_DISABLED_TOOLS
+              value: run_workflow,invoke_subagent,run_command,write_to_file,replace_file_content,multi_replace_file_content,edit_file,create_file,search_web
             # Daemon Host-header allowlist: the paseo daemon 403s a TCP client whose
             # Host isn't listed. This is a SEPARATE layer from the PASEO_PASSWORD bearer
             # auth above — a client must satisfy BOTH (allow-listed Host AND password).
@@ -99,6 +109,10 @@ spec:
             # + the pod hostname automatically.
             - name: PASEO_HOSTNAMES
               value: "paseo-apps.paseo-apps.svc.cluster.local,paseo-apps,paseo-apps.paseo-apps,paseo-apps.arsenikki.casa"
+            # Co-authored-by trailer on every git commit (paseo-homelab >= 0.15.4-3): the
+            # agent stays the author, Arsenikki gets contribution-graph credit.
+            - name: GIT_COAUTHOR
+              value: "Arsenikki <42617129+Arsenikki@users.noreply.github.com>"
           ports:
             - containerPort: 6767
               name: paseo
@@ -123,7 +137,8 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 512Mi
+              # Peak working set ~1Gi over 14d (2026-11-26); was 512Mi.
+              memory: 1Gi
             # agy/antigravity agents are memory-heavy (the agy.real binary alone is
             # ~214MB resident + node runtime + model/streaming context on top of the
             # paseo daemon). 1Gi OOMKilled the pod under agent load; 3Gi gives a single

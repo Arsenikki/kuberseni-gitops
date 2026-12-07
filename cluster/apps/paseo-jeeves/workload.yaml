@@ -90,7 +90,7 @@ spec:
         # claude-code + the baked Go toolchain + procps/lbzip2; the jeeves binary is injected above and
         # git auth is wired via the generic $GIT_CREDENTIAL_HELPER entrypoint hook.
         - name: paseo
-          image: ghcr.io/arsenikki/paseo-homelab:0.15.4-9
+          image: ghcr.io/arsenikki/paseo-homelab:0.17.3
           imagePullPolicy: Always
           ports:
             - { containerPort: 6767, name: daemon }
@@ -104,6 +104,17 @@ spec:
             # restarts, idle shutdown). One-time kernel login: agy-acp-muzzle --login.
             - name: PASEO_AGY_MUZZLE
               value: "1"
+            # Disable built-in tools that are unsafe or noisy over ACP:
+            # - run_workflow (muzzle default): prevents workspace SKILL.md pollution
+            # - invoke_subagent: avoids premature end_turn / idle-stop mid-subagent;
+            #   use Paseo subagents when fan-out is needed.
+            # (paseo-generic keeps defaults since it is used manually.)
+            - name: AGY_ACP_MUZZLE_DISABLED_TOOLS
+              value: run_workflow,invoke_subagent
+            # Allow open agy-muzzle sessions to read the homelab knowledge base in codex
+            # outside the agent worktree.
+            - name: AGY_ACP_MUZZLE_ADDITIONAL_DIRS
+              value: /data/paseo/repos/codex/kuberseni-gitops/docs
             # Host-header allowlist: the agent-runner (prod + dev, cross-namespace)
             # dials this Service's FQDN, so those names must be allow-listed. The
             # entrypoint always adds loopback + the pod hostname.
@@ -114,6 +125,9 @@ spec:
             # agents, full shell) off other namespaces, and the board API is unauthenticated
             # in-cluster. The jeeves plugin here gives PR pills; card state lives on the board.
             - name: PASEO_PLUGINS_ENABLED
+              value: "1"
+            # Clean up any repo-local .worktrees/* created by agents when archived.
+            - name: PASEO_WORKTREE_CLEANUP
               value: "1"
             # git auth goes through the token-broker sidecar over a unix socket —
             # `jeeves git-credential` fetches short-lived App tokens from it. The App
@@ -139,26 +153,37 @@ spec:
             - name: PATH
               value: /opt/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             # Generic git hook (honored by the shared entrypoint): wire the App-token
-            # credential helper + the Jeeves commit identity.
+            # credential helper + the commit identity. The email is the paseo-homelab[bot]
+            # App's ID-based noreply; the old login-based @jeeves one credited a stranger.
             - name: GIT_CREDENTIAL_HELPER
               value: "!jeeves git-credential"
             - name: GIT_AUTHOR_NAME
               value: Jeeves
             - name: GIT_AUTHOR_EMAIL
-              value: jeeves@users.noreply.github.com
+              value: "296313966+paseo-homelab[bot]@users.noreply.github.com"
             - name: GIT_COMMITTER_NAME
               value: Jeeves
             - name: GIT_COMMITTER_EMAIL
-              value: jeeves@users.noreply.github.com
-            # Go module + build caches on a PVC (warm across runs, #140) — the 50Gi
-            # workspaces volume, not the 5Gi data volume: that one holds the repo clones,
-            # every worktree, agent state and the daemon logs, and agents' builds filled
-            # it (2026-11-02: 100% full, 3.5G of it Go caches). The shared image also sets
-            # these, but pin them here authoritatively.
+              value: "296313966+paseo-homelab[bot]@users.noreply.github.com"
+            # Co-authored-by trailer on every git commit (paseo-homelab >= 0.15.4-3): the
+            # agent stays the author, Arsenikki gets contribution-graph credit.
+            - name: GIT_COAUTHOR
+              value: "Arsenikki <42617129+Arsenikki@users.noreply.github.com>"
+            # Go module + build caches on the volume (warm across runs, #140), outside the
+            # daemon state dir. The shared image also sets these, but pin them here
+            # authoritatively.
             - name: GOPATH
               value: /workspaces/go
             - name: GOCACHE
               value: /workspaces/go-cache
+            # Worktrees (incl. node_modules/.venv) and mise toolchains live at the
+            # /workspaces root, outside the daemon state dir (/data/paseo).
+            - name: PASEO_WORKTREES_ROOT
+              value: /workspaces/worktrees
+            - name: MISE_DATA_DIR
+              value: /workspaces/mise
+            - name: MISE_STATE_DIR
+              value: /workspaces/mise/state
             # Keep one agent's go test / golangci-lint from eating the whole CPU limit while
             # other agents run (2026-11-22: 3 parallel code agents were CPU-throttled 43-58%).
             - name: GOMAXPROCS
@@ -181,7 +206,7 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 20
           volumeMounts:
-            - { name: data, mountPath: /data/paseo }
+            - { name: workspaces, mountPath: /data/paseo, subPath: data-paseo } # one volume, see the PVC below
             - { name: workspaces, mountPath: /workspaces }
             - { name: broker-sock, mountPath: /run/jeeves } # shared token-broker socket dir
             - { name: jeeves-bin, mountPath: /opt/bin, readOnly: true } # injected jeeves binary (git-credential helper)
@@ -191,7 +216,8 @@ spec:
           # CPU throttled 43-58% at 2 cores. Request what it really uses; limit leaves room for
           # prod (3+2+2 agents) + dev (1+1+1) running at once.
           resources:
-            requests: { cpu: 500m, memory: 2Gi }
+            # cpu: 14d p99 402m (2026-11-26); memory peak 1.9Gi
+            requests: { cpu: 400m, memory: 2Gi }
             limits: { cpu: "4", memory: 8Gi }
         # Token broker (#68): holds the GitHub App private key and mints short-lived
         # installation tokens on a unix socket, so the durable key lives ONLY here.
@@ -232,7 +258,7 @@ spec:
             - name: JEEVES_TOKEN_BROKER_SOCKET
               value: /run/jeeves/token-broker.sock
           volumeMounts:
-            - { name: data, mountPath: /data/paseo }
+            - { name: workspaces, mountPath: /data/paseo, subPath: data-paseo } # one volume, see the PVC below
             - { name: broker-sock, mountPath: /run/jeeves }
           resources:
             requests: { cpu: 25m, memory: 32Mi }
@@ -255,15 +281,11 @@ spec:
         - name: workspaces
           persistentVolumeClaim:
             claimName: paseo-jeeves-workspaces
-  volumeClaimTemplates:
-    - metadata: { name: data }
-      spec:
-        accessModes: ["ReadWriteOnce"]
-        storageClassName: longhorn
-        resources:
-          requests:
-            storage: 5Gi
 ---
+# The ONE volume for paseo-jeeves. /workspaces is its root (Go caches, worktrees, mise,
+# models, PoC clones); /data/paseo is its `data-paseo` subPath (daemon state, repo
+# clones, agent sessions, logs). It used to be a separate 5Gi volumeClaimTemplate that
+# filled up three times (2026-11-02, 2026-12-01, 2026-12-02) while this sat at 15%.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

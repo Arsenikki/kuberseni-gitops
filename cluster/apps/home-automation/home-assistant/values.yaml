@@ -15,6 +15,8 @@ env:
 envFrom:
   - secretRef:
       name: argocd-dashboard
+  - secretRef:
+      name: home-assistant-gemini
 
 hostNetwork: true
 
@@ -70,6 +72,19 @@ persistence:
     name: home-assistant-packages
     mountPath: /config/packages
     readOnly: true
+  # Device dashboards and themes: directory mounts too, reloaded by the same sidecar.
+  dashboards:
+    enabled: true
+    type: configMap
+    name: home-assistant-dashboards
+    mountPath: /config/dashboards
+    readOnly: true
+  themes:
+    enabled: true
+    type: configMap
+    name: home-assistant-themes
+    mountPath: /config/themes
+    readOnly: true
 
 # Reloads HA when the packages ConfigMap changes. The kubelet swaps the
 # ..data symlink atomically on every update; on change the sidecar calls HA's
@@ -80,6 +95,9 @@ persistence:
 # Any failure is logged and retried on the next tick; nothing is reloaded from
 # an invalid config. Needs HA_TOKEN (externalsecrets.yaml); until it exists the
 # sidecar only logs that it is waiting.
+# Dashboards and themes are watched the same way: on change it reloads the themes
+# and fires lovelace_updated for every dashboard file, so open screens (the kiosk
+# tablets) fetch the new config; HA re-reads a YAML dashboard whose file changed.
 sidecars:
   packages-reload:
     image: busybox:1.38
@@ -87,11 +105,27 @@ sidecars:
     args:
       - |
         HA=http://127.0.0.1:8123
-        DOMAINS="input_boolean input_button input_datetime input_number input_select input_text timer script scene automation"
+        DOMAINS="input_boolean input_button input_datetime input_number input_select input_text timer script scene rest rest_command template automation"
         api() { wget -q -O - --header="Authorization: Bearer $HA_TOKEN" --header="Content-Type: application/json" --post-data="{}" "$HA/api/$1"; }
+        post() { wget -q -O - --header="Authorization: Bearer $HA_TOKEN" --header="Content-Type: application/json" --post-data="$2" "$HA/api/$1"; }
         last="$(readlink /packages/..data)"
-        echo "watching /packages (current: $last)"
+        ui_last="$(readlink /dashboards/..data)/$(readlink /themes/..data)"
+        echo "watching /packages (current: $last), /dashboards and /themes"
         while sleep 5; do
+          ui_cur="$(readlink /dashboards/..data)/$(readlink /themes/..data)"
+          if [ "$ui_cur" != "$ui_last" ] && [ -n "${HA_TOKEN:-}" ]; then
+            ok=1
+            api services/frontend/reload_themes >/dev/null || ok=""
+            for f in /dashboards/*.json; do
+              post events/lovelace_updated "{\"url_path\": \"$(basename "$f" .json)\"}" >/dev/null || ok=""
+            done
+            if [ -n "$ok" ]; then
+              echo "dashboards/themes changed ($ui_last -> $ui_cur): themes reloaded, screens told to refresh"
+              ui_last="$ui_cur"
+            else
+              echo "dashboards/themes changed but HA API not reachable yet; retrying"
+            fi
+          fi
           cur="$(readlink /packages/..data)"
           [ "$cur" = "$last" ] && continue
           if [ -z "${HA_TOKEN:-}" ]; then
@@ -131,6 +165,12 @@ sidecars:
       - name: packages
         mountPath: /packages
         readOnly: true
+      - name: dashboards
+        mountPath: /dashboards
+        readOnly: true
+      - name: themes
+        mountPath: /themes
+        readOnly: true
     resources:
       requests:
         cpu: 1m
@@ -164,7 +204,9 @@ resources:
     # Was 10m -> cgroup cpu.weight ~1, so HA lost every CPU contention. 250m
     # still fits worker-02's remaining requestable CPU for the soft fallback.
     cpu: 250m
-    memory: 100Mi
+    # Peak working set 1.35Gi over 14d (2026-11-26). 100Mi let the scheduler place
+    # HA on a node that couldn't actually hold it (e.g. during a worker drain).
+    memory: 1280Mi
   limits:
     memory: 2000Mi
 

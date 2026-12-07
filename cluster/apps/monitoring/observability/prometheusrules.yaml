@@ -12,6 +12,42 @@ metadata:
     app.kubernetes.io/part-of: monitoring
 spec:
   groups:
+    # Always firing. Alertmanager routes it to an external dead-man switch
+    # (healthchecks.io), never to Telegram; the alert stopping is what pages.
+    - name: meta
+      rules:
+        - alert: Watchdog
+          expr: vector(1)
+          labels:
+            severity: none
+          annotations:
+            summary: "Alerting pipeline heartbeat (ruler → Alertmanager → healthchecks.io)"
+
+    # gw (NixOS router, 192.168.1.1) is the LAN's DNS server and serves arsenikki.casa
+    # locally. Probed every minute by alloy-metrics (k8s-monitoring extraConfig).
+    # The blackbox exporter labels its series job="integrations/blackbox/<target name>"
+    # (it overrides the scrape job_name), so that is the job to match.
+    - name: network
+      rules:
+        - alert: GatewayDNSDown
+          expr: max(probe_success{job="integrations/blackbox/gw"}) == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "gw DNS (192.168.1.1) isn't answering nas.proxmox.arsenikki.casa correctly: LAN name resolution is broken"
+            description: |
+              Check `systemctl status unbound` on gw (it restarts itself). Quick relief: hand
+              out public resolvers again with `advertiseRouterDns = false` + nixos:deploy
+              (clients pick it up on lease renewal or reconnect).
+        - alert: GatewayDNSProbeMissing
+          expr: absent(probe_success{job="integrations/blackbox/gw"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No gw DNS probe results for 15m (alloy-metrics blackbox probe not running)"
+
     - name: nodes
       rules:
         - alert: KubeNodeNotReady
@@ -59,6 +95,17 @@ spec:
 
     - name: workloads
       rules:
+        # A container was OOMKilled (hit its memory limit). paseo-generic was killed 4
+        # times on 2026-11-24..27 and it only showed up as dropped agent sessions.
+        - alert: KubeContainerOOMKilled
+          expr: |
+            (increase(kube_pod_container_status_restarts_total[15m]) > 0)
+              and on (namespace, pod, container)
+            (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOMKilled: raise its memory limit or find what grew"
         - alert: KubePodCrashLooping
           expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
           for: 10m
@@ -74,6 +121,16 @@ spec:
             severity: warning
           annotations:
             summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} below 10% free"
+        # Early warning, days before the 10% alert above. renovate-ce's PVC went
+        # from fine to full (SQLITE_FULL, no Renovate runs for 2 days) in 2026-11.
+        - alert: KubePersistentVolumeUsageHigh
+          expr: |
+            1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes > 0.80
+          for: 1h
+          labels:
+            severity: info
+          annotations:
+            summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is over 80% used"
         - alert: TargetDown
           expr: up == 0
           for: 10m
@@ -104,3 +161,87 @@ spec:
             severity: warning
           annotations:
             summary: "Backup CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has never succeeded"
+
+    # Metric loss was silent: node-exporter was never scraped (hostMetrics without
+    # linuxHosts), and the Mimir bucket index has been corrupt since 2026-11-03
+    # (queries >12h fail) with nothing alerting. Alert on missing scrape jobs and
+    # on a stale bucket index / failing compactor cleanup.
+    - name: metrics-pipeline
+      rules:
+        - alert: MimirBucketIndexStale
+          expr: |
+            time() - max by (user) (cortex_bucket_index_last_successful_update_timestamp_seconds) > 2 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Mimir bucket index for tenant {{ $labels.user }} not updated in over 2h"
+        - alert: MimirCompactorCleanupFailing
+          expr: |
+            time() - max(cortex_compactor_block_cleanup_last_successful_run_timestamp_seconds) > 6 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Mimir compactor has not completed a block cleanup in over 6h"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="integrations/node_exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="pve-exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="integrations/kubernetes/kube-state-metrics"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="integrations/kubernetes/kubelet"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        # Alloy's ServiceMonitor configgen sets job to the Service name when the
+        # ServiceMonitor has no jobLabel, so this is the mimir-compactor Service.
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="mimir-compactor"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="k8s-monitoring-alloy-metrics"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        # alloy-metrics memberlist gossip health and peer convergence. Brief 1-5m
+        # i/o timeout blips during worker-02 memory pressure are harmless; `for: 10m`
+        # pages only on persistent cluster degradation or split-brain.
+        - alert: AlloyMetricsClusterUnhealthy
+          expr: cluster_node_gossip_health_score{cluster_name="alloy-metrics"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "alloy-metrics ({{ $labels.instance }}) memberlist gossip health degraded for >10m"
+        - alert: AlloyMetricsClusterSplit
+          expr: cluster_node_peers{cluster_name="alloy-metrics",state="participant"} < scalar(count(up{job="k8s-monitoring-alloy-metrics"} == 1))
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "alloy-metrics ({{ $labels.instance }}) sees fewer cluster participants than running pods"

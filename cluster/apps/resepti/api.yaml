@@ -1,7 +1,7 @@
 ---
-# resepti API + embedded PWA. Serves the installable frontend and drives the
-# shared paseo-apps daemon (AI-Pro/Gemini) to run the import + cooking-assistant
-# agents.
+# resepti API + embedded PWA. Serves the read-only cookbook frontend, exposes
+# /api/sync/* for external recipe sync, and drives the shared paseo-apps daemon
+# (AI-Pro/Gemini) to run the cooking-assistant agent.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,6 +9,10 @@ metadata:
   namespace: resepti
   labels:
     app.kubernetes.io/part-of: resepti
+  # Restart when resepti-config or resepti-secrets change (env vars are read only at
+  # start); without this, config edits silently did nothing until a manual restart.
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:
@@ -31,7 +35,7 @@ spec:
             - "until pg_isready -h resepti-postgres -U resepti -d resepti; do echo waiting for db; sleep 2; done"
       containers:
         - name: api
-          image: ghcr.io/arsenikki/resepti:0.1.8
+          image: ghcr.io/arsenikki/resepti:0.2.1
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/resepti", "serve"]
           env:
@@ -62,14 +66,10 @@ spec:
                   key: PASEO_PASSWORD
             - name: RECIPE_CWD
               valueFrom: { configMapKeyRef: { name: resepti-config, key: RECIPE_CWD } }
-            - name: IMPORT_PROVIDER
-              valueFrom: { configMapKeyRef: { name: resepti-config, key: IMPORT_PROVIDER } }
-            - name: IMPORT_EFFORT
-              valueFrom: { configMapKeyRef: { name: resepti-config, key: IMPORT_EFFORT } }
-            - name: IMPORT_MODE
-              valueFrom: { configMapKeyRef: { name: resepti-config, key: IMPORT_MODE } }
             - name: ASSISTANT_PROVIDER
               valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_PROVIDER } }
+            - name: ASSISTANT_EFFORT
+              valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_EFFORT } }
             - name: ASSISTANT_MODE
               valueFrom: { configMapKeyRef: { name: resepti-config, key: ASSISTANT_MODE } }
             - name: S3_ENDPOINT
@@ -88,6 +88,12 @@ spec:
                 secretKeyRef:
                   name: resepti-secrets
                   key: S3_SECRET_KEY
+            # Static bearer token for external recipe sync (/api/sync/*).
+            - name: SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: resepti-secrets
+                  key: SYNC_TOKEN
           ports:
             - containerPort: 8080
               name: http

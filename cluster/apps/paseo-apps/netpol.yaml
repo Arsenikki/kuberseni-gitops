@@ -1,9 +1,9 @@
 ---
 # Egress containment for the paseo-apps daemon (shared, SANDBOXED MCP-only app agents —
-# resepti, coachi, untappi, …). Lower risk than jeeves (AGY_FORCE_SANDBOX + settings deny
-# Bash/Edit/Write, so no arbitrary shell), but still driven by untrusted app input (e.g.
-# the resepti importer WebFetches arbitrary recipe URLs), so block the LAN / cluster
-# ranges / cloud-metadata while allowing what the app agents legitimately need.
+# resepti, untappi, …). Lower risk than jeeves (AGY_FORCE_SANDBOX + settings deny
+# Bash/Edit/Write, so no arbitrary shell), but still driven by user/app input (e.g.
+# app agents with WebFetch), so block the LAN / cluster ranges / cloud-metadata
+# while allowing what the app agents legitimately need.
 #
 # Same gap as paseo-jeeves (netpol selector was never ported to the new ns). Standard
 # NetworkPolicy backstop; a tighter Cilium toFQDNs allow-list is a follow-up (audit mode).
@@ -28,7 +28,7 @@ spec:
     - to:
         - podSelector: {}
     # resepti MCP server (cross-namespace) — the app agents' real tools. Without this the
-    # resepti importer loses mcp__resepti and the netpol would break recipe imports.
+    # resepti cooking assistant loses mcp__resepti and the netpol would break it.
     - to:
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: resepti }

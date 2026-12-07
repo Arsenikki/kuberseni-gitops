@@ -1,0 +1,1188 @@
+{
+  "title": "Media",
+  "views": [
+    {
+      "type": "sections",
+      "title": "Media",
+      "path": "media",
+      "icon": "mdi:play-box-multiple",
+      "theme": "Nixie",
+      "max_columns": 4,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Music",
+              "icon": "mdi:music",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "media-player",
+              "entity": "media_player.all_rooms",
+              "name": "All rooms",
+              "cover_background": true,
+              "card_layout": "large-2-rows"
+            },
+            {
+              "type": "horizontal-stack",
+              "cards": [
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_kitchen",
+                  "name": "Kitchen",
+                  "icon": "mdi:silverware-fork-knife",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_bedroom",
+                  "name": "Bedroom",
+                  "icon": "mdi:bed",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.music_room_living_room",
+                  "name": "Living room",
+                  "icon": "mdi:sofa",
+                  "show_icon": false,
+                  "show_state": false,
+                  "layout": "icon_name",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "navigate",
+                    "navigation_path": "#mixer"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "44px"
+                      },
+                      {
+                        "padding": "0 10px"
+                      },
+                      {
+                        "border-radius": "22px"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "background": "transparent"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      },
+                      {
+                        "border": "1px solid var(--divider-color)"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "font-family": "inherit"
+                      },
+                      {
+                        "font-size": "0.9rem"
+                      },
+                      {
+                        "letter-spacing": "0.04em"
+                      }
+                    ],
+                    "icon": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      },
+                      {
+                        "color": "var(--primary-text-color)"
+                      }
+                    ],
+                    "img_cell": [
+                      {
+                        "width": "24px"
+                      },
+                      {
+                        "height": "24px"
+                      }
+                    ],
+                    "grid": [
+                      {
+                        "grid-template-areas": "\"n\""
+                      },
+                      {
+                        "grid-template-columns": "1fr"
+                      }
+                    ]
+                  },
+                  "state": [
+                    {
+                      "value": "on",
+                      "styles": {
+                        "card": [
+                          {
+                            "background": "#FF8A1E"
+                          },
+                          {
+                            "color": "#000"
+                          },
+                          {
+                            "border": "1px solid #FF8A1E"
+                          }
+                        ],
+                        "icon": [
+                          {
+                            "color": "#000"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_room_living_room",
+                      "state": "on"
+                    }
+                  ],
+                  "card": {
+                    "type": "custom:button-card",
+                    "entity": "input_boolean.music_living_room_display",
+                    "name": "[[[ const on = entity.state === 'on';\n      const g = (states['media_player.all_rooms'] || { attributes: {} }).attributes.group_members || [];\n      return on && !g.includes('media_player.living_room_projector') ? 'Starting…' : 'Display'; ]]]",
+                    "icon": "mdi:projector",
+                    "show_icon": false,
+                    "show_state": false,
+                    "layout": "icon_name",
+                    "tap_action": {
+                      "action": "toggle"
+                    },
+                    "hold_action": {
+                      "action": "navigate",
+                      "navigation_path": "#mixer"
+                    },
+                    "triggers_update": [
+                      "media_player.all_rooms"
+                    ],
+                    "styles": {
+                      "card": [
+                        {
+                          "height": "44px"
+                        },
+                        {
+                          "padding": "0 10px"
+                        },
+                        {
+                          "border-radius": "22px"
+                        },
+                        {
+                          "box-shadow": "none"
+                        },
+                        {
+                          "background": "transparent"
+                        },
+                        {
+                          "color": "var(--primary-text-color)"
+                        },
+                        {
+                          "border": "1px solid var(--divider-color)"
+                        }
+                      ],
+                      "name": [
+                        {
+                          "font-family": "inherit"
+                        },
+                        {
+                          "font-size": "0.9rem"
+                        },
+                        {
+                          "letter-spacing": "0.04em"
+                        }
+                      ],
+                      "icon": [
+                        {
+                          "width": "24px"
+                        },
+                        {
+                          "height": "24px"
+                        },
+                        {
+                          "color": "var(--primary-text-color)"
+                        }
+                      ],
+                      "img_cell": [
+                        {
+                          "width": "24px"
+                        },
+                        {
+                          "height": "24px"
+                        }
+                      ],
+                      "grid": [
+                        {
+                          "grid-template-areas": "\"n\""
+                        },
+                        {
+                          "grid-template-columns": "1fr"
+                        }
+                      ]
+                    },
+                    "state": [
+                      {
+                        "value": "on",
+                        "styles": {
+                          "card": [
+                            {
+                              "background": "#FF8A1E"
+                            },
+                            {
+                              "color": "#000"
+                            },
+                            {
+                              "border": "1px solid #FF8A1E"
+                            }
+                          ],
+                          "icon": [
+                            {
+                              "color": "#000"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.all_rooms",
+              "name": "All rooms",
+              "icon": "mdi:speaker-multiple",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [],
+              "tap_action": {
+                "action": "none"
+              },
+              "double_tap_action": {
+                "action": "none"
+              },
+              "hold_action": {
+                "action": "none"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.kitchen_tablet",
+              "name": "Kitchen",
+              "icon": "mdi:silverware-fork-knife",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_room_kitchen",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_room_kitchen"
+                    }
+                  }
+                }
+              ],
+              "tap_action": {
+                "action": "none"
+              },
+              "double_tap_action": {
+                "action": "none"
+              },
+              "hold_action": {
+                "action": "none"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.bedroom",
+              "name": "Bedroom",
+              "icon": "mdi:bed",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_room_bedroom",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_room_bedroom"
+                    }
+                  }
+                }
+              ],
+              "tap_action": {
+                "action": "none"
+              },
+              "double_tap_action": {
+                "action": "none"
+              },
+              "hold_action": {
+                "action": "none"
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.q_series_soundbar",
+              "name": "Living room",
+              "icon": "mdi:sofa",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_living_room_display",
+                  "icon": "mdi:projector",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_living_room_display"
+                    }
+                  }
+                },
+                {
+                  "entity": "input_boolean.music_room_living_room",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_room_living_room"
+                    }
+                  }
+                }
+              ],
+              "tap_action": {
+                "action": "none"
+              },
+              "double_tap_action": {
+                "action": "none"
+              },
+              "hold_action": {
+                "action": "none"
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "input_boolean.music_living_room_display",
+                  "state": "off"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "slider",
+              "entity": "media_player.living_room_projector",
+              "name": "Living room",
+              "icon": "mdi:projector",
+              "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+              "sub_button": [
+                {
+                  "entity": "input_boolean.music_living_room_display",
+                  "icon": "mdi:projector",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_living_room_display"
+                    }
+                  }
+                },
+                {
+                  "entity": "input_boolean.music_room_living_room",
+                  "icon": "mdi:power",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "input_boolean.toggle",
+                    "target": {
+                      "entity_id": "input_boolean.music_room_living_room"
+                    }
+                  }
+                }
+              ],
+              "tap_action": {
+                "action": "none"
+              },
+              "double_tap_action": {
+                "action": "none"
+              },
+              "hold_action": {
+                "action": "none"
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "input_boolean.music_living_room_display",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "pop-up",
+              "hash": "#mixer",
+              "name": "Rooms",
+              "icon": "mdi:tune-vertical",
+              "show_header": false,
+              "cards": [
+                {
+                  "type": "custom:button-card",
+                  "name": "ROOMS",
+                  "show_icon": false,
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "styles": {
+                    "card": [
+                      {
+                        "background": "none"
+                      },
+                      {
+                        "border": "none"
+                      },
+                      {
+                        "box-shadow": "none"
+                      },
+                      {
+                        "padding": "2px 6px 4px"
+                      }
+                    ],
+                    "name": [
+                      {
+                        "justify-self": "start"
+                      },
+                      {
+                        "font-family": "Share Tech Mono, monospace"
+                      },
+                      {
+                        "font-size": "0.85rem"
+                      },
+                      {
+                        "letter-spacing": "0.3em"
+                      },
+                      {
+                        "color": "var(--secondary-text-color)"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.all_rooms",
+                  "name": "All rooms",
+                  "icon": "mdi:speaker-multiple",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [],
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "double_tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.kitchen_tablet",
+                  "name": "Kitchen",
+                  "icon": "mdi:silverware-fork-knife",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_room_kitchen",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_room_kitchen"
+                        }
+                      }
+                    }
+                  ],
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "double_tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.bedroom",
+                  "name": "Bedroom",
+                  "icon": "mdi:bed",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_room_bedroom",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_room_bedroom"
+                        }
+                      }
+                    }
+                  ],
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "double_tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  }
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.q_series_soundbar",
+                  "name": "Living room",
+                  "icon": "mdi:sofa",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_living_room_display",
+                      "icon": "mdi:projector",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_living_room_display"
+                        }
+                      }
+                    },
+                    {
+                      "entity": "input_boolean.music_room_living_room",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_room_living_room"
+                        }
+                      }
+                    }
+                  ],
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "double_tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_living_room_display",
+                      "state": "off"
+                    }
+                  ]
+                },
+                {
+                  "type": "custom:bubble-card",
+                  "card_type": "button",
+                  "button_type": "slider",
+                  "entity": "media_player.living_room_projector",
+                  "name": "Living room",
+                  "icon": "mdi:projector",
+                  "styles": ".bubble-range-fill { opacity: 0.45 !important; }",
+                  "sub_button": [
+                    {
+                      "entity": "input_boolean.music_living_room_display",
+                      "icon": "mdi:projector",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_living_room_display"
+                        }
+                      }
+                    },
+                    {
+                      "entity": "input_boolean.music_room_living_room",
+                      "icon": "mdi:power",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_boolean.toggle",
+                        "target": {
+                          "entity_id": "input_boolean.music_room_living_room"
+                        }
+                      }
+                    }
+                  ],
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "double_tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "input_boolean.music_living_room_display",
+                      "state": "on"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Living room screen",
+              "icon": "mdi:projector",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "media-player",
+              "entity": "media_player.projector",
+              "name": "Projector",
+              "cover_background": true
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "separator",
+              "name": "Gaming PC",
+              "icon": "mdi:controller"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "entity": "input_boolean.living_room_gaming_active",
+              "name": "Stream the gaming PC",
+              "icon": "mdi:controller",
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.living_room_gaming_toggle"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.living_room_gaming_toggle"
+              },
+              "state_content": [
+                "{{ states('input_text.living_room_gaming_app') if is_state('input_boolean.living_room_gaming_active', 'on') else 'Off' }}"
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.living_room_gaming_profile",
+              "name": "Stream profile",
+              "icon": "mdi:monitor-screenshot"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "input_datetime.living_room_gaming_started_at",
+              "name": "Playing since",
+              "icon": "mdi:clock-start",
+              "grid_options": {
+                "columns": 12
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "input_boolean.living_room_gaming_active",
+                  "state": "on"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "name",
+              "name": "Desktop mode",
+              "icon": "mdi:monitor",
+              "button_action": {
+                "tap_action": {
+                  "action": "perform-action",
+                  "perform_action": "script.living_room_gaming_desktop"
+                }
+              },
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "script.living_room_gaming_desktop"
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Plex",
+              "icon": "mdi:plex",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.arsenikki_full_title",
+              "name": "Now playing",
+              "icon": "mdi:play-circle",
+              "grid_options": {
+                "columns": 12
+              },
+              "visibility": [
+                {
+                  "condition": "state",
+                  "entity": "sensor.arsenikki_state",
+                  "state_not": [
+                    "unknown",
+                    "unavailable",
+                    "idle",
+                    "off"
+                  ]
+                }
+              ],
+              "sub_button": [
+                {
+                  "entity": "sensor.arsenikki_progress",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:progress-clock"
+                },
+                {
+                  "entity": "sensor.arsenikki_stream_resolution",
+                  "state_content": "state",
+                  "show_background": false,
+                  "icon": "mdi:high-definition"
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.tautulli_watching",
+              "name": "Watching",
+              "icon": "mdi:account-eye",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.tautulli_transcodes",
+              "name": "Transcodes",
+              "icon": "mdi:swap-horizontal",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.arsenikki_library_movies",
+              "name": "Movies",
+              "icon": "mdi:movie-open",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.arsenikki_library_tv_shows",
+              "name": "Episodes",
+              "icon": "mdi:television-classic",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.tautulli_top_movie",
+              "name": "Top movie",
+              "icon": "mdi:trophy",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.tautulli_top_tv_show",
+              "name": "Top show",
+              "icon": "mdi:trophy-outline",
+              "grid_options": {
+                "columns": 6
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Downloads",
+              "icon": "mdi:download",
+              "heading_style": "title"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "entity": "switch.qbittorrent_alternative_speed",
+              "name": "Slow mode",
+              "icon": "mdi:speedometer-slow",
+              "sub_button": [
+                {
+                  "entity": "sensor.qbittorrent_status",
+                  "state_content": "state",
+                  "show_background": false
+                }
+              ]
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.qbittorrent_download_speed",
+              "name": "Down",
+              "icon": "mdi:download",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.qbittorrent_upload_speed",
+              "name": "Up",
+              "icon": "mdi:upload",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.qbittorrent_active_torrents",
+              "name": "Active",
+              "icon": "mdi:play-network",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.qbittorrent_errored_torrents",
+              "name": "Errors",
+              "icon": "mdi:alert-circle-outline",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "separator",
+              "name": "Library",
+              "icon": "mdi:filmstrip-box-multiple"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.sonarr_queue",
+              "name": "Sonarr queue",
+              "icon": "mdi:television-box",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.radarr_queue",
+              "name": "Radarr queue",
+              "icon": "mdi:movie-roll",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.sonarr_upcoming",
+              "name": "Upcoming",
+              "icon": "mdi:calendar-clock",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.radarr_disk_space_movies",
+              "name": "Free space",
+              "icon": "mdi:harddisk",
+              "grid_options": {
+                "columns": 6
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
