@@ -1,0 +1,79 @@
+---
+# CiliumNetworkPolicy: orcaslicer ingress + egress lockdown.
+#
+# Selecting the pod for ingress and egress makes it default-deny both ways.
+# Allowed:
+#   ingress  TCP 3000 from Traefik only
+#   egress   DNS to kube-dns (L4 only: this cluster has NO Cilium L7 proxy, and
+#            an L7 `rules: dns:` block makes the whole policy Invalid and
+#            silently unenforced)
+#            the Snapmaker U1 (IoT VLAN, routed via gw) on TCP 7125 (Moonraker)
+#            and 80 (its web UI / camera, shown in the Device tab)
+#            the public internet on TCP 443 only (profile and version checks),
+#            with every private, link-local and CGNAT range excluded
+#
+# The private ranges are excluded with toCIDRSet `except`, not egressDeny: a
+# deny on 192.168.0.0/16 would win over the printer allow and block it.
+# Cluster pods, nodes and the kube-apiserver aren't matched by any allow, so
+# they stay unreachable.
+#
+# Spoolman is deliberately not allowed: OrcaSlicer 2.5.3 has no Spoolman
+# integration. The printer talks to Spoolman through Moonraker instead.
+#
+# Validate on the live cluster after the first sync:
+#   kubectl -n orcaslicer exec deploy/orcaslicer -- curl -m5 http://192.168.20.165:7125/server/info   -> must succeed
+#   kubectl -n orcaslicer exec deploy/orcaslicer -- curl -m5 https://github.com                       -> must succeed
+#   kubectl -n orcaslicer exec deploy/orcaslicer -- curl -m5 http://192.168.1.1                       -> must time out
+#   kubectl -n orcaslicer exec deploy/orcaslicer -- curl -m5 http://argocd-server.argocd.svc           -> must time out
+#   hubble observe -n orcaslicer --verdict DROPPED -f
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: orcaslicer-isolation
+  namespace: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+spec:
+  endpointSelector:
+    matchLabels:
+      app: orcaslicer
+
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: traefik
+            app.kubernetes.io/name: traefik
+      toPorts:
+        - ports:
+            - { port: "3000", protocol: TCP }
+
+  egress:
+    # DNS (L4 only, see above).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - { port: "53", protocol: UDP }
+            - { port: "53", protocol: TCP }
+    # Snapmaker U1 (lava) on the IoT VLAN.
+    - toCIDR:
+        - 192.168.20.165/32
+      toPorts:
+        - ports:
+            - { port: "7125", protocol: TCP }
+            - { port: "80", protocol: TCP }
+    # Public internet, HTTPS only.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 169.254.0.0/16
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+      toPorts:
+        - ports:
+            - { port: "443", protocol: TCP }
