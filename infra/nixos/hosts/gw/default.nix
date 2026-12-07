@@ -95,6 +95,9 @@ in
         }
       ];
     };
+    # Discovery (Cast, AirPlay, HomeKit, printers) between the LAN and IoT: phones and
+    # Home Assistant (hostNetwork on the nodes) find IoT devices, and the reverse.
+    mdnsReflector.enable = true;
     # arsenikki.casa answered locally: every ingress is behind Traefik's LoadBalancer IP,
     # so one wildcard covers them, plus the hosts that aren't behind Traefik. The LAN
     # (and the tailnet, once it uses gw for this domain) resolves its own services

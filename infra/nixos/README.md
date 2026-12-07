@@ -7,6 +7,7 @@
 - NAT and the nftables firewall
 - Kea DHCP with the LAN's and IoT's reservations
 - Unbound DNS forwarder on 192.168.1.1 and 192.168.20.1
+- an mDNS reflector (Avahi) between the LAN and IoT
 - Tailscale: subnet router for the LAN and an exit node, replacing Tailscale on OPNSense
 - exporters
 
@@ -18,7 +19,7 @@
 | `hosts/common.nix` | Shared by all hosts: Proxmox image, SSH keys, node-exporter, nix gc |
 | `hosts/gw/` | The real router: NIC layout matching OPNSense, PPPoE, reservations |
 | `hosts/gw-staging/` | Same router on a throwaway VM, with DHCP WAN and an isolated LAN (`vmbr99`) |
-| `tests/router.nix` | VM test: PPPoE/CHAP to a fake ISP, DHCP reservation, NAT, port forward, WAN→LAN blocked, drop logging, Kea exporter, the IoT VLAN (lease, DNS, internet, isolation), and Tailscale via headscale (remote device → LAN and IoT, exit node) |
+| `tests/router.nix` | VM test: PPPoE/CHAP to a fake ISP, DHCP reservation, NAT, port forward, WAN→LAN blocked, drop logging, Kea exporter, the IoT VLAN (lease, DNS, internet, isolation), mDNS reflected between LAN and IoT (none on the WAN), and Tailscale via headscale (remote device → LAN and IoT, exit node) |
 | `scripts/deploy.sh` | Deploy with a dead-man switch (`task nixos:deploy HOST=gw`) |
 | `scripts/check-reservations.py` | CI check that `hosts/gw/dhcp-reservations.json` (the LAN's reservations) matches OpenTofu. IoT reservations live in `hosts/gw/default.nix` (`iot.reservations`) and aren't checked against OpenTofu |
 | `scripts/proxmox/` | Run on the `router` node: `router-host-net.sh` (host bridges/IPv6), `gw-prepare.sh`, `gw-cutover.sh`, `gw-rollback.sh` (see Switchover) |
@@ -32,6 +33,7 @@ Both directions drop by default.
 - **WAN → LAN** is allowed only for `portForwards`.
 - **Tailscale:** tailnet → LAN (masqueraded, so LAN hosts see 192.168.1.1), tailnet → internet (exit node), and LAN → tailnet are allowed. UDP 41641 is open on the WAN for direct connections. tailscaled runs with `--netfilter-mode=off`; these rules are in our ruleset instead.
 - **IoT (VLAN 20, 192.168.20.0/24, interface `iot`):** see below.
+- **mDNS (UDP 5353)** to the router is accepted from `br-lan` and `iot` only, for the reflector (see below). Not from the WAN or the tailnet.
 - **Drops** are logged at a limited rate with the prefixes `nft-drop-input:` and `nft-drop-forward:`.
 
 ### IoT VLAN
@@ -44,9 +46,17 @@ Both directions drop by default.
 | LAN → IoT | allowed (no NAT: IoT devices see the LAN host's own address) |
 | tailnet → IoT | allowed, masqueraded like tailnet → LAN (gw advertises 192.168.20.0/24) |
 | IoT → LAN, IoT → tailnet | dropped and logged, except replies (established/related) |
-| IoT → the router | DHCP, DNS (53) and ICMP only; no SSH, no exporters, on any of gw's addresses |
+| IoT → the router | DHCP, DNS (53), mDNS (UDP 5353, for the reflector) and ICMP only; no SSH, no exporters, on any of gw's addresses |
+| LAN ↔ IoT mDNS | reflected by gw (see below) |
 
-There's no mDNS reflector: LAN services find IoT devices by their reserved address.
+### mDNS reflector
+
+`homelab.router.mdnsReflector.enable` (on for gw) runs Avahi as a reflector between `br-lan` and `iot`, so the LAN (phones, Home Assistant on the nodes' host network) discovers IoT devices (Cast, AirPlay, HomeKit, printers) and IoT devices see the LAN's announcements. mDNS is link-local, so nothing is forwarded: Avahi repeats each packet on the other interface.
+
+- Avahi uses `br-lan` and `iot` only (`allow-interfaces`), never `ppp0` or `tailscale0`; the input chain only accepts UDP 5353 from those two interfaces.
+- The router publishes nothing about itself (`disable-publishing`, no workstation record, no `gw.local`), IPv4 only, no wide-area DNS-SD.
+- It reflects every service type in both directions: IoT devices see LAN service names and addresses, though the firewall still drops IoT → LAN connections. Discovery that needs the device to connect back (some AirPlay/Cast flows, DLNA pulling from a LAN server) still fails unless a rule allows it.
+- Matter and Thread need IPv6 and aren't covered: the stack is IPv4 only.
 
 The stack is IPv4 only for now.
 
