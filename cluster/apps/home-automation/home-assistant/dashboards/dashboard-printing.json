@@ -725,7 +725,97 @@
             },
             {
               "type": "markdown",
-              "content": "{% set sp = states.sensor | selectattr('entity_id', 'match', 'sensor\\\\.spoolman_') | list %}{% if sp %}{% for s in sp | sort(attribute='name') %}- {{ s.name }}: {% if s and s.state not in ['unknown', 'unavailable'] %}{{ s.state }}{{ (' ' ~ s.attributes.unit_of_measurement) if s.attributes.unit_of_measurement else '' }}{% else %}–{% endif %}\n{% endfor %}\n{% else %}Spool tracking is coming: Spoolman is not connected to Home Assistant yet.\n\n{% endif %}[Open Spoolman](https://spoolman.arsenikki.casa)"
+              "grid_options": {
+                "columns": 6
+              },
+              "content": "{% set s = state_attr('sensor.u1_t0_spool', 'spool') %}{% set id = states('input_number.u1_t0_spool_id') | int(0) %}**T0** {% if s %}{% set c = (s.color or '') | replace('#', '') %}{{ ('<font color=\"#' ~ c[:6] ~ '\">●</font>') if c else '○' }} {{ s.name }}\n\n{{ s.remaining }} g{{ ' ⚠' if s.remaining < 150 else '' }}{{ (' · ' ~ s.material) if s.material else '' }}{{ (' · ' ~ s.vendor) if s.vendor else '' }}{% elif id %}spool #{{ id }}\n\nnot in Spoolman{% else %}no spool\n\nnot deducted{% endif %}"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.u1_t0_spool",
+              "name": "T0 spool",
+              "icon": "mdi:printer-3d-nozzle",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "markdown",
+              "grid_options": {
+                "columns": 6
+              },
+              "content": "{% set s = state_attr('sensor.u1_t1_spool', 'spool') %}{% set id = states('input_number.u1_t1_spool_id') | int(0) %}**T1** {% if s %}{% set c = (s.color or '') | replace('#', '') %}{{ ('<font color=\"#' ~ c[:6] ~ '\">●</font>') if c else '○' }} {{ s.name }}\n\n{{ s.remaining }} g{{ ' ⚠' if s.remaining < 150 else '' }}{{ (' · ' ~ s.material) if s.material else '' }}{{ (' · ' ~ s.vendor) if s.vendor else '' }}{% elif id %}spool #{{ id }}\n\nnot in Spoolman{% else %}no spool\n\nnot deducted{% endif %}"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.u1_t1_spool",
+              "name": "T1 spool",
+              "icon": "mdi:printer-3d-nozzle",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "markdown",
+              "grid_options": {
+                "columns": 6
+              },
+              "content": "{% set s = state_attr('sensor.u1_t2_spool', 'spool') %}{% set id = states('input_number.u1_t2_spool_id') | int(0) %}**T2** {% if s %}{% set c = (s.color or '') | replace('#', '') %}{{ ('<font color=\"#' ~ c[:6] ~ '\">●</font>') if c else '○' }} {{ s.name }}\n\n{{ s.remaining }} g{{ ' ⚠' if s.remaining < 150 else '' }}{{ (' · ' ~ s.material) if s.material else '' }}{{ (' · ' ~ s.vendor) if s.vendor else '' }}{% elif id %}spool #{{ id }}\n\nnot in Spoolman{% else %}no spool\n\nnot deducted{% endif %}"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.u1_t2_spool",
+              "name": "T2 spool",
+              "icon": "mdi:printer-3d-nozzle",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "markdown",
+              "grid_options": {
+                "columns": 6
+              },
+              "content": "{% set s = state_attr('sensor.u1_t3_spool', 'spool') %}{% set id = states('input_number.u1_t3_spool_id') | int(0) %}**T3** {% if s %}{% set c = (s.color or '') | replace('#', '') %}{{ ('<font color=\"#' ~ c[:6] ~ '\">●</font>') if c else '○' }} {{ s.name }}\n\n{{ s.remaining }} g{{ ' ⚠' if s.remaining < 150 else '' }}{{ (' · ' ~ s.material) if s.material else '' }}{{ (' · ' ~ s.vendor) if s.vendor else '' }}{% elif id %}spool #{{ id }}\n\nnot in Spoolman{% else %}no spool\n\nnot deducted{% endif %}"
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "select",
+              "entity": "input_select.u1_t3_spool",
+              "name": "T3 spool",
+              "icon": "mdi:printer-3d-nozzle",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.spoolman_filament_remaining",
+              "name": "In stock",
+              "icon": "mdi:weight-gram",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "custom:bubble-card",
+              "card_type": "button",
+              "button_type": "state",
+              "entity": "sensor.spoolman_low_spools",
+              "name": "Low (< 100 g)",
+              "icon": "mdi:alert-circle-outline",
+              "grid_options": {
+                "columns": 6
+              }
+            },
+            {
+              "type": "markdown",
+              "content": "{% set sp = state_attr('sensor.spoolman_spools', 'spools') %}{% if not has_value('sensor.spoolman_spools') %}Spoolman is not reachable.\n\n{% elif not sp %}No spools in Spoolman yet.\n\n{% else %}{% set heads = namespace(m={}) %}{% for i in range(4) %}{% set id = states('input_number.u1_t' ~ i ~ '_spool_id') | int(0) %}{% if id %}{% set heads.m = dict(heads.m, **{id | string: 'T' ~ i}) %}{% endif %}{% endfor %}| | Spool | Left | Where |\n|:--|:--|--:|:--|\n{% for s in sp | sort(attribute='remaining') %}{% set h = heads.m.get(s.id | string) %}| {% set c = (s.color or '') | replace('#', '') %}{{ ('<font color=\"#' ~ c[:6] ~ '\">●</font>') if c else '○' }} | #{{ s.id }} {{ s.name }}{{ (' (' ~ s.material ~ ')') if s.material else '' }} | {{ s.remaining }} g{{ ' ⚠' if s.remaining < (150 if h else 100) else '' }} | {{ h or s.location or '–' }} |\n{% endfor %}\n{% endif %}[Open Spoolman](https://spoolman.arsenikki.casa)"
             }
           ]
         }

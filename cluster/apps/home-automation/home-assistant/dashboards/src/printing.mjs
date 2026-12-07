@@ -1,12 +1,12 @@
 // 3D Printing: the Snapmaker U1 on one page (desktop and phone), in the Nixie theme.
 // Status and camera, tool heads, controls and queue, air (Top Cover and purifier),
-// history, and the filament stock (Spoolman, placeholder until its HA integration).
+// history, and the filament stock (Spoolman: the spool in each head, and the stock).
 // Only entity IDs the package or the Home pop-up already use are hard-coded. The
 // rest (T1-T3, loaded filament, file name, times, thumbnail, Top Cover) are found
 // by ID pattern in templates, so a missing or renamed one just doesn't show.
 // Never here: E-stop, reboot, select.*_print_file. Cancel and Start next ask first.
 // Usage: node printing.mjs > dashboard-printing.json (generate.mjs runs it).
-import { heading, stat, toggle, slider, history } from './kit.mjs';
+import { heading, stat, toggle, slider, select, history } from './kit.mjs';
 import {
   U1, U1_STATE, U1_LIGHT, U1_NOZZLE, U1_BED, U1_CHAMBER, u1Is, u1Row, u1Popup, u1CameraCard,
   u1Pause, u1Resume, u1Cancel, u1PlateCleared, u1StartNext, u1QueueList,
@@ -127,16 +127,41 @@ const historySection = [
 ];
 
 // ---------------------------------------------------------------- filament stock
-// Placeholder until the Spoolman HA integration (Disane87/spoolman-homeassistant) is
-// installed; then this gets per-spool cards. Lists sensor.spoolman_* if any exist.
+// Spoolman via packages/spoolman.yaml (rest_command + template, no HACS integration).
+// Per head: the spool in it (colour dot, name, grams left) and a picker
+// (input_select.u1_t<N>_spool, synced with input_number.u1_t<N>_spool_id). The
+// assigned spools are deducted automatically when a print ends. Then the stock list.
+const SPOOLS = 'sensor.spoolman_spools';
+const dot = (s) => `{% set c = (${s}.color or '') | replace('#', '') %}{{ ('<font color="#' ~ c[:6] ~ '">●</font>') if c else '○' }}`;
+const headCard = (i) => ({
+  type: 'markdown',
+  grid_options: { columns: 6 },
+  content: `{% set s = state_attr('sensor.u1_t${i}_spool', 'spool') %}{% set id = states('input_number.u1_t${i}_spool_id') | int(0) %}`
+    + `**T${i}** {% if s %}${dot('s')} {{ s.name }}\n\n{{ s.remaining }} g{{ ' ⚠' if s.remaining < 150 else '' }}`
+    + `{{ (' · ' ~ s.material) if s.material else '' }}{{ (' · ' ~ s.vendor) if s.vendor else '' }}`
+    + `{% elif id %}spool #{{ id }}\n\nnot in Spoolman{% else %}no spool\n\nnot deducted{% endif %}`,
+});
+const headPicker = (i) => select(`input_select.u1_t${i}_spool`, `T${i} spool`, 'mdi:printer-3d-nozzle', { grid_options: { columns: 6 } });
+// All active spools, fewest grams first; the head it is in, and ⚠ under 100 g
+// (under 150 g for a spool in a head), the same thresholds as the alerts.
+const stockList = {
+  type: 'markdown',
+  content: `{% set sp = state_attr('${SPOOLS}', 'spools') %}{% if not has_value('${SPOOLS}') %}Spoolman is not reachable.\n\n`
+    + `{% elif not sp %}No spools in Spoolman yet.\n\n{% else %}`
+    + `{% set heads = namespace(m={}) %}{% for i in range(4) %}{% set id = states('input_number.u1_t' ~ i ~ '_spool_id') | int(0) %}`
+    + `{% if id %}{% set heads.m = dict(heads.m, **{id | string: 'T' ~ i}) %}{% endif %}{% endfor %}`
+    + `| | Spool | Left | Where |\n|:--|:--|--:|:--|\n`
+    + `{% for s in sp | sort(attribute='remaining') %}{% set h = heads.m.get(s.id | string) %}`
+    + `| ${dot('s')} | #{{ s.id }} {{ s.name }}{{ (' (' ~ s.material ~ ')') if s.material else '' }} `
+    + `| {{ s.remaining }} g{{ ' ⚠' if s.remaining < (150 if h else 100) else '' }} | {{ h or s.location or '–' }} |\n{% endfor %}\n{% endif %}`
+    + `[Open Spoolman](${SPOOLMAN_URL})`,
+};
 const filament = [
   heading('Filament stock', 'mdi:package-variant'),
-  {
-    type: 'markdown',
-    content: `{% set sp = states.sensor | selectattr('entity_id', 'match', 'sensor\\\\.spoolman_') | list %}`
-      + `{% if sp %}{% for s in sp | sort(attribute='name') %}- {{ s.name }}: ${fmt('s')}\n{% endfor %}\n{% else %}Spool tracking is coming: Spoolman is not connected to Home Assistant yet.\n\n{% endif %}`
-      + `[Open Spoolman](${SPOOLMAN_URL})`,
-  },
+  ...[0, 1, 2, 3].flatMap((i) => [headCard(i), headPicker(i)]),
+  stat('sensor.spoolman_filament_remaining', 'In stock', 'mdi:weight-gram'),
+  stat('sensor.spoolman_low_spools', 'Low (< 100 g)', 'mdi:alert-circle-outline'),
+  stockList,
 ];
 
 const section = (cards, extra = {}) => ({ type: 'grid', cards, ...extra });
