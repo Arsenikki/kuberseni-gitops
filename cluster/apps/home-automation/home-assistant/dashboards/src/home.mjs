@@ -4,9 +4,31 @@
 // shared rooms row, and the house mode.
 // Usage: node home.mjs > home.json (generate.mjs runs it).
 import { roomsRow, mixer, mixerPopup, ROOMS_PLAYER } from './rooms.mjs';
+import {
+  U1, U1_STATE, U1_NOZZLE, U1_BED, U1_CHAMBER, u1Row, u1Popup, u1CameraCard, u1Temp,
+  u1Pause, u1Resume, u1Cancel, u1PlateCleared, u1StartNext, u1QueueList,
+} from './u1.mjs';
 
 const AMBER = '#FF8A1E', AMBER2 = '#FFB15C';
 const MONO = 'Share Tech Mono, monospace';
+
+// ---------------------------------------------------------------- printer
+// Snapmaker U1 (packages/snapmaker_u1.yaml, building blocks in u1.mjs). The #printer
+// pop-up turns the chamber light on while open (and back off if it did), for the
+// camera. The 3D Printing dashboard has the rest.
+const printerRow = u1Row('#printer');
+const printerPopup = u1Popup('#printer', [
+  u1CameraCard,
+  printerRow,
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Temperatures', icon: 'mdi:thermometer' },
+  u1Temp(U1_NOZZLE, 'Nozzle', 'mdi:printer-3d-nozzle-heat'),
+  u1Temp(U1_BED, 'Bed', 'mdi:radiator'),
+  u1Temp(U1_CHAMBER, 'Chamber', 'mdi:thermometer'),
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Controls', icon: 'mdi:gesture-tap' },
+  u1Pause, u1Resume, u1Cancel, u1PlateCleared,
+  { type: 'custom:bubble-card', card_type: 'separator', name: 'Queue', icon: 'mdi:tray-full' },
+  u1QueueList, u1StartNext,
+]);
 
 // ---------------------------------------------------------------- rooms
 // lights: what the room tile counts and the pop-up lists; group: the room's light group.
@@ -16,11 +38,6 @@ const ROOMS = [
     temp: 'sensor.living_room_temp_sensor_temperature', hum: 'sensor.living_room_temp_sensor_humidity',
     lights: ['light.living_room_corner_light_01', 'light.living_room_corner_light_02', 'light.living_room_christmas_lights'],
     extra: () => [
-      { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
-      {
-        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier', styles: SOFT_FILL,
-        sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
-      },
       { type: 'custom:bubble-card', card_type: 'separator', name: 'Media', icon: 'mdi:television' },
       { type: 'custom:bubble-card', card_type: 'media-player', entity: 'media_player.projector', name: 'Projector', cover_background: true },
       { type: 'custom:bubble-card', card_type: 'button', entity: 'switch.living_room_tv_speakers', name: 'TV speakers', icon: 'mdi:speaker', visibility: notUnavailable('switch.living_room_tv_speakers') },
@@ -70,7 +87,15 @@ const ROOMS = [
   {
     hash: 'office', name: 'Office', icon: 'mdi:desk',
     temp: 'sensor.office_temp_sensor_temperature', hum: 'sensor.office_temp_sensor_humidity',
-    lights: [], extra: () => [],
+    lights: [], extra: () => [
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Printer', icon: 'mdi:printer-3d' },
+      printerRow,
+      { type: 'custom:bubble-card', card_type: 'separator', name: 'Air', icon: 'mdi:air-filter' },
+      {
+        type: 'custom:bubble-card', card_type: 'button', button_type: 'slider', entity: 'fan.philips_air_purifier', name: 'Air purifier', styles: SOFT_FILL,
+        sub_button: [{ entity: 'sensor.philips_air_purifier_pm2_5', icon: 'mdi:blur', state_content: 'state', show_background: false }],
+      },
+    ],
   },
 ];
 
@@ -160,6 +185,15 @@ const status = {
       when: [{ condition: 'state', entity: 'binary_sensor.octopus_energy_electricity_25l3278767_1200050996819_off_peak', state: 'on' }],
     }),
     chip({
+      icon: 'mdi:printer-3d-nozzle', entity: U1_STATE, tap_action: { action: 'navigate', navigation_path: '#printer' },
+      icon_color: `{{ 'orange' if is_state('${U1_STATE}', 'paused') else 'amber' }}`,
+      content: `{% set st = states('${U1_STATE}') %}{% if st == 'printing' %}{{ states('sensor.${U1}_print_progress') | float(0) | round(0) | int }}%{% elif st == 'paused' %}Paused{% else %}Remove print{% endif %}`,
+      when: [{ condition: 'or', conditions: [
+        { condition: 'state', entity: U1_STATE, state: ['printing', 'paused'] },
+        { condition: 'and', conditions: [{ condition: 'state', entity: `input_boolean.${U1}_plate_clear`, state: 'off' }, { condition: 'state', entity: U1_STATE, state: ['complete', 'cancelled', 'error'] }] },
+      ] }],
+    }),
+    chip({
       when: [{ condition: 'state', entity: 'sensor.philips_air_purifier_pm2_5', state_not: 'unavailable' }],
       icon: 'mdi:blur', entity: 'sensor.philips_air_purifier_pm2_5', tap_action: { action: 'more-info' },
       icon_color: `{% set v = states('sensor.philips_air_purifier_pm2_5') | float(0) %}{{ 'green' if v < 12 else 'amber' if v < 35 else 'red' }}`,
@@ -217,7 +251,7 @@ const home = {
     { type: 'grid', cards: [heading('Music', 'mdi:music'), ...music, heading('House', 'mdi:home-automation'),
       ...MOMENTS.map(moment),
       { type: 'custom:bubble-card', card_type: 'select', entity: 'input_select.scene', name: 'House mode', icon: 'mdi:home-switch' }] },
-    { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup, mixerPopup()] },
+    { type: 'grid', cards: [...ROOMS.map(popup), lightsPopup, musicPopup, mixerPopup(), printerPopup] },
   ],
 };
 

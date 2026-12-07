@@ -1,0 +1,563 @@
+---
+# Spoolman (filament inventory, home-automation/spoolman) for the Snapmaker U1,
+# with HA's built-in rest_command and template only (no HACS integration), so it
+# all lives in git.
+#
+# - Stock: sensor.spoolman_spools polls GET /api/v1/spool every 5 min (and after a
+#   deduction) and keeps every active spool in its `spools` attribute. It is a
+#   trigger-based template sensor around rest_command, not a `rest:` sensor: the
+#   endpoint returns a bare JSON list, and a `rest:` sensor's json_attributes only
+#   take keys of a dict (it would keep the first spool only).
+#   sensor.spoolman_filament_remaining (g) and sensor.spoolman_low_spools (< 100 g).
+# - Tool heads: input_number.u1_t<N>_spool_id (0 = none) says which Spoolman spool
+#   is in head T<N>. The dashboard picks it with input_select.u1_t<N>_spool (synced
+#   both ways). sensor.u1_t<N>_spool shows it (grams left, name, colour).
+# - Auto-deduct: on print complete, failed or cancelled, read the job from Moonraker
+#   (read-only GETs) and PUT /api/v1/spool/<id>/use with use_length (mm) for every
+#   head that has a spool assigned. Each job is deducted once (Moonraker job_id).
+#   How the per-head length is worked out (the stock U1 Moonraker, checked
+#   2026-12-07, firmware with SnapmakerOrca 2.4.2 metadata):
+#     * history job `filament_used`: the real extruded length of the whole job
+#       (Klipper print_stats, all heads together, priming and purges included; for
+#       a cancelled or failed job, what was used until it stopped).
+#     * history job `metadata.filament_used_mm[i]`: the slicer's estimate per
+#       filament slot i (slot = T<i> in the G-code).
+#     * print_task_config `reprint_info.extruder_map_table[i]`: the physical head
+#       slot i was printed with (the printer can remap slots at print start).
+#     Moonraker has no real per-head counter, so each head gets its share of the
+#     slicer estimate, scaled so the shares add up to the real total. Single-head
+#     jobs are exact. Multi-head jobs that complete are close; cancelled or failed
+#     multi-head jobs are split in the full job's proportions (approximate). If the
+#     G-code has no per-slot estimate, the whole job goes to the one head the
+#     printer marked as used, or nothing is deducted (and you are told).
+#   A failed deduction (Spoolman down, unknown spool) sends an iPhone notification.
+# - Low stock: one iPhone notification per spool when an assigned spool drops below
+#   150 g or any spool below 100 g. A spool that goes back above (re-weighed) can
+#   warn again.
+input_number:
+  u1_t0_spool_id:
+    name: U1 T0 spool ID
+    icon: mdi:printer-3d-nozzle
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  u1_t1_spool_id:
+    name: U1 T1 spool ID
+    icon: mdi:printer-3d-nozzle
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  u1_t2_spool_id:
+    name: U1 T2 spool ID
+    icon: mdi:printer-3d-nozzle
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  u1_t3_spool_id:
+    name: U1 T3 spool ID
+    icon: mdi:printer-3d-nozzle
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+
+# Dashboard pickers. Options ("No spool" + "#<id> <vendor> <name>") are filled from
+# Spoolman by spoolman_picker_sync; a reload resets them to "No spool" until then, which
+# is why only a user's choice is copied to the input_number.
+input_select:
+  u1_t0_spool:
+    name: U1 T0 spool
+    icon: mdi:printer-3d-nozzle
+    options:
+      - No spool
+  u1_t1_spool:
+    name: U1 T1 spool
+    icon: mdi:printer-3d-nozzle
+    options:
+      - No spool
+  u1_t2_spool:
+    name: U1 T2 spool
+    icon: mdi:printer-3d-nozzle
+    options:
+      - No spool
+  u1_t3_spool:
+    name: U1 T3 spool
+    icon: mdi:printer-3d-nozzle
+    options:
+      - No spool
+
+input_text:
+  # Moonraker job_id of the last job deducted, so a job is never deducted twice.
+  u1_spoolman_last_job:
+    name: U1 last job deducted in Spoolman
+    icon: mdi:history
+    max: 64
+  # Spool IDs already warned about ("#3 #12").
+  spoolman_low_notified:
+    name: Spoolman low-stock warned spools
+    icon: mdi:bell-check-outline
+    max: 255
+
+rest_command:
+  spoolman_spools:
+    url: http://spoolman.home-automation.svc.cluster.local:8000/api/v1/spool?allow_archived=false
+    method: GET
+    timeout: 20
+  spoolman_use:
+    url: "http://spoolman.home-automation.svc.cluster.local:8000/api/v1/spool/{{ spool_id | int }}/use"
+    method: PUT
+    content_type: application/json
+    payload: '{"use_length": {{ use_length | float | round(1) }}}'
+    timeout: 20
+  # Read-only Moonraker queries (never anything that changes the printer).
+  u1_moonraker_last_job:
+    url: http://192.168.20.165:7125/server/history/list?limit=1&order=desc
+    method: GET
+    timeout: 15
+  u1_moonraker_task_config:
+    url: http://192.168.20.165:7125/printer/objects/query?print_task_config
+    method: GET
+    timeout: 15
+
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: time_pattern
+        minutes: /5
+      # Fired after a deduction, to show the new weights right away.
+      - trigger: event
+        event_type: spoolman_refresh
+    actions:
+      - action: rest_command.spoolman_spools
+        response_variable: resp
+        continue_on_error: true
+      - variables:
+          ok: "{{ resp is defined and resp.status == 200 and resp.content is list }}"
+          spools: >-
+            {% set ns = namespace(out=[]) %}
+            {% if ok %}{% for s in resp.content | sort(attribute='id') %}
+              {% set f = s.filament or {} %}
+              {% set ns.out = ns.out + [{
+                'id': s.id,
+                'name': f.name or ('Spool ' ~ s.id),
+                'vendor': (f.vendor.name if f.vendor else ''),
+                'material': f.material or '',
+                'color': (f.color_hex or (f.multi_color_hexes or '').split(',')[0] or ''),
+                'remaining': (s.remaining_weight | float(0)) | round(0) | int,
+                'location': s.location or '',
+              }] %}
+            {% endfor %}{% endif %}
+            {{ ns.out }}
+    sensor:
+      - name: Spoolman spools
+        unique_id: spoolman_spools
+        icon: mdi:printer-3d-nozzle
+        unit_of_measurement: spools
+        availability: "{{ ok }}"
+        state: "{{ spools | count }}"
+        attributes:
+          spools: "{{ spools }}"
+
+  - sensor:
+      - name: Spoolman filament remaining
+        unique_id: spoolman_filament_remaining
+        icon: mdi:weight-gram
+        unit_of_measurement: g
+        device_class: weight
+        state_class: measurement
+        availability: "{{ has_value('sensor.spoolman_spools') }}"
+        state: "{{ state_attr('sensor.spoolman_spools', 'spools') | default([], true) | sum(attribute='remaining') }}"
+      - name: Spoolman low spools
+        unique_id: spoolman_low_spools
+        icon: mdi:alert-circle-outline
+        unit_of_measurement: spools
+        availability: "{{ has_value('sensor.spoolman_spools') }}"
+        state: "{{ state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('remaining', 'lt', 100) | list | count }}"
+        attributes:
+          threshold: 100
+          spools: "{{ state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('remaining', 'lt', 100) | map(attribute='id') | list }}"
+
+      # The spool in each tool head: grams left, with its details in `spool`.
+      # Unknown when no spool is assigned (or the spool is not in Spoolman).
+      - name: U1 T0 spool
+        unique_id: u1_t0_spool
+        icon: mdi:printer-3d-nozzle
+        unit_of_measurement: g
+        state: >-
+          {% set id = states('input_number.u1_t0_spool_id') | int(0) %}
+          {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+          {{ m[0].remaining if id and m else none }}
+        attributes:
+          spool_id: "{{ states('input_number.u1_t0_spool_id') | int(0) }}"
+          spool: >-
+            {% set id = states('input_number.u1_t0_spool_id') | int(0) %}
+            {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+            {{ m[0] if id and m else none }}
+      - name: U1 T1 spool
+        unique_id: u1_t1_spool
+        icon: mdi:printer-3d-nozzle
+        unit_of_measurement: g
+        state: >-
+          {% set id = states('input_number.u1_t1_spool_id') | int(0) %}
+          {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+          {{ m[0].remaining if id and m else none }}
+        attributes:
+          spool_id: "{{ states('input_number.u1_t1_spool_id') | int(0) }}"
+          spool: >-
+            {% set id = states('input_number.u1_t1_spool_id') | int(0) %}
+            {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+            {{ m[0] if id and m else none }}
+      - name: U1 T2 spool
+        unique_id: u1_t2_spool
+        icon: mdi:printer-3d-nozzle
+        unit_of_measurement: g
+        state: >-
+          {% set id = states('input_number.u1_t2_spool_id') | int(0) %}
+          {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+          {{ m[0].remaining if id and m else none }}
+        attributes:
+          spool_id: "{{ states('input_number.u1_t2_spool_id') | int(0) }}"
+          spool: >-
+            {% set id = states('input_number.u1_t2_spool_id') | int(0) %}
+            {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+            {{ m[0] if id and m else none }}
+      - name: U1 T3 spool
+        unique_id: u1_t3_spool
+        icon: mdi:printer-3d-nozzle
+        unit_of_measurement: g
+        state: >-
+          {% set id = states('input_number.u1_t3_spool_id') | int(0) %}
+          {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+          {{ m[0].remaining if id and m else none }}
+        attributes:
+          spool_id: "{{ states('input_number.u1_t3_spool_id') | int(0) }}"
+          spool: >-
+            {% set id = states('input_number.u1_t3_spool_id') | int(0) %}
+            {% set m = state_attr('sensor.spoolman_spools', 'spools') | default([], true) | selectattr('id', 'eq', id) | list %}
+            {{ m[0] if id and m else none }}
+
+script:
+  # Deduct a finished (or stopped) job from the spools in the tool heads.
+  u1_spoolman_deduct:
+    alias: "Spoolman: deduct the last U1 job"
+    mode: queued
+    fields:
+      filename:
+        description: G-code file of the job that just ended (from the print event)
+        default: ""
+    sequence:
+      # Moonraker writes the history entry when the print ends; give it a moment
+      # and wait (up to ~1 min) until the newest entry is this job, finished.
+      - repeat:
+          sequence:
+            - delay: 5
+            - action: rest_command.u1_moonraker_last_job
+              response_variable: probe
+              continue_on_error: true
+            - variables:
+                probe_job: >-
+                  {{ (probe.content.result.jobs | first) if probe is defined and probe.status == 200
+                     and probe.content is mapping and probe.content.result.jobs else none }}
+          until:
+            - condition: template
+              value_template: >-
+                {{ repeat.index >= 12 or (probe_job and probe_job.status != 'in_progress'
+                   and (not filename or probe_job.filename == filename)) }}
+      - action: rest_command.u1_moonraker_last_job
+        response_variable: hist
+        continue_on_error: true
+      - action: rest_command.u1_moonraker_task_config
+        response_variable: cfg
+        continue_on_error: true
+      - variables:
+          job: >-
+            {{ (hist.content.result.jobs | first) if hist is defined and hist.status == 200
+               and hist.content is mapping and hist.content.result.jobs else none }}
+          ptc: >-
+            {{ cfg.content.result.status.print_task_config
+               if cfg is defined and cfg.status == 200 and cfg.content is mapping else {} }}
+          assigned: >-
+            {{ [states('input_number.u1_t0_spool_id') | int(0), states('input_number.u1_t1_spool_id') | int(0),
+                states('input_number.u1_t2_spool_id') | int(0), states('input_number.u1_t3_spool_id') | int(0)] }}
+          name: "{{ (job.filename | regex_replace('\\.gcode$', '')) if job else filename }}"
+      - if:
+          - condition: template
+            value_template: "{{ not job or job.status == 'in_progress' or (filename and job.filename != filename) }}"
+        then:
+          - action: notify.mobile_app_arsenis_iphone
+            data:
+              title: Spoolman not updated
+              message: >-
+                Could not read the finished job {{ name }} from the printer (Moonraker), so
+                no filament was deducted. Deduct it by hand in Spoolman.
+              data:
+                tag: spoolman_deduct
+                group: spoolman
+                url: /dashboard-printing/printing
+          - stop: No finished job in Moonraker history
+      - condition: template
+        value_template: "{{ job.job_id | string != states('input_text.u1_spoolman_last_job') }}"
+      - variables:
+          total: "{{ job.filament_used | float(0) }}"
+          est: "{{ (job.metadata or {}).filament_used_mm | default([], true) | map('float', 0) | list }}"
+          est_sum: "{{ est | sum }}"
+          map_table: >-
+            {{ (ptc.reprint_info or {}).extruder_map_table | default(ptc.extruder_map_table, true)
+               | default([0, 1, 2, 3], true) }}
+          # Per head mm: the slicer's per-slot estimate, scaled to the real total.
+          per_head: >-
+            {% set complete = job.status == 'completed' %}
+            {% set ns = namespace(mm=[0, 0, 0, 0]) %}
+            {% if est_sum > 0 %}
+              {% set scale = total / est_sum if total > 0 else (1 if complete else 0) %}
+              {# A real total far off the estimate means the counter is off; trust the slicer then. #}
+              {% if complete and (scale < 0.8 or scale > 1.25) %}{% set scale = 1 %}{% endif %}
+              {% if not complete and scale > 1.25 %}{% set scale = 1.25 %}{% endif %}
+              {% for mm in est %}{% if mm > 0 %}
+                {% set h = map_table[loop.index0] | int(loop.index0) if loop.index0 < map_table | count else loop.index0 %}
+                {% if h < 4 %}
+                  {% set ns.mm = ns.mm[:h] + [ns.mm[h] + mm * scale] + ns.mm[h + 1:] %}
+                {% endif %}
+              {% endif %}{% endfor %}
+            {% else %}
+              {% set u = (ptc.reprint_info or {}).extruders_used | default([], true) %}
+              {% set used = namespace(h=[]) %}
+              {% for x in u[:4] %}{% if x %}{% set used.h = used.h + [loop.index0] %}{% endif %}{% endfor %}
+              {% if used.h | count == 1 and total > 0 %}
+                {% set h = used.h[0] %}
+                {% set ns.mm = ns.mm[:h] + [total] + ns.mm[h + 1:] %}
+              {% endif %}
+            {% endif %}
+            {{ ns.mm | map('round', 1) | list }}
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.u1_spoolman_last_job
+        data:
+          value: "{{ job.job_id }}"
+      - if:
+          - condition: template
+            value_template: "{{ total > 0 and per_head | sum == 0 }}"
+        then:
+          - action: notify.mobile_app_arsenis_iphone
+            data:
+              title: Spoolman not updated
+              message: >-
+                {{ name }} used {{ (total / 1000) | round(2) }} m of filament, but the
+                printer did not say which heads printed it. Deduct it by hand in Spoolman.
+              data:
+                tag: spoolman_deduct
+                group: spoolman
+                url: /dashboard-printing/printing
+      - repeat:
+          for_each: [0, 1, 2, 3]
+          sequence:
+            - variables:
+                head: "{{ repeat.item }}"
+                spool: "{{ assigned[repeat.item] }}"
+                mm: "{{ per_head[repeat.item] }}"
+            - if:
+                - condition: template
+                  value_template: "{{ mm > 0 and spool > 0 }}"
+              then:
+                - action: rest_command.spoolman_use
+                  data:
+                    spool_id: "{{ spool }}"
+                    use_length: "{{ mm }}"
+                  response_variable: used
+                  continue_on_error: true
+                - if:
+                    - condition: template
+                      value_template: "{{ used is defined and used.status == 200 }}"
+                  then:
+                    - action: logbook.log
+                      data:
+                        name: Spoolman
+                        entity_id: "sensor.u1_t{{ head }}_spool"
+                        message: >-
+                          deducted {{ (mm / 1000) | round(2) }} m ({{ name }}, {{ job.status }})
+                          from spool #{{ spool }}
+                  else:
+                    - action: notify.mobile_app_arsenis_iphone
+                      data:
+                        title: Spoolman deduction failed
+                        message: >-
+                          T{{ head }}: could not deduct {{ (mm / 1000) | round(2) }} m from
+                          spool #{{ spool }} for {{ name }}
+                          ({{ ('HTTP ' ~ used.status ~ ': ' ~ (used.content.message
+                          | default(used.content, true) | string)[:120]) if used is defined
+                          else 'Spoolman not reachable' }}). Deduct it by hand.
+                        data:
+                          tag: "spoolman_deduct_t{{ head }}"
+                          group: spoolman
+                          url: /dashboard-printing/printing
+      - event: spoolman_refresh
+
+automation:
+  - id: u1_spoolman_deduct_on_print_end
+    alias: "Spoolman: deduct filament when a U1 print ends"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: snapmaker_u1_print_complete
+      - trigger: event
+        event_type: snapmaker_u1_print_failed
+      - trigger: event
+        event_type: snapmaker_u1_print_cancelled
+    actions:
+      - action: script.u1_spoolman_deduct
+        data:
+          filename: "{{ trigger.event.data.filename | default('', true) }}"
+
+  # Keep the pickers' options in step with Spoolman, and show the assigned spool.
+  - id: spoolman_picker_sync
+    alias: "Spoolman: U1 spool pickers follow Spoolman"
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: sensor.spoolman_spools
+      - trigger: state
+        entity_id:
+          - input_number.u1_t0_spool_id
+          - input_number.u1_t1_spool_id
+          - input_number.u1_t2_spool_id
+          - input_number.u1_t3_spool_id
+      # Picker options reset to "No spool" when input_select is reloaded.
+      - trigger: time_pattern
+        minutes: /5
+    conditions:
+      - condition: template
+        value_template: "{{ has_value('sensor.spoolman_spools') }}"
+    actions:
+      - variables:
+          options: >-
+            {% set ns = namespace(o=['No spool']) %}
+            {% for s in state_attr('sensor.spoolman_spools', 'spools') | default([], true) %}
+              {% set ns.o = ns.o + ['#' ~ s.id ~ ' ' ~ ((s.vendor ~ ' ') if s.vendor else '') ~ s.name] %}
+            {% endfor %}
+            {{ ns.o | unique | list }}
+      - repeat:
+          for_each: [0, 1, 2, 3]
+          sequence:
+            - variables:
+                picker: "input_select.u1_t{{ repeat.item }}_spool"
+                id: "{{ states('input_number.u1_t' ~ repeat.item ~ '_spool_id') | int(0) }}"
+                want: >-
+                  {% set m = options | select('match', '#' ~ id ~ ' ') | list %}
+                  {{ m[0] if id and m else 'No spool' }}
+            - if:
+                - condition: template
+                  value_template: "{{ state_attr(picker, 'options') != options }}"
+              then:
+                - action: input_select.set_options
+                  target:
+                    entity_id: "{{ picker }}"
+                  data:
+                    options: "{{ options }}"
+            - if:
+                - condition: template
+                  value_template: "{{ states(picker) != want }}"
+              then:
+                - action: input_select.select_option
+                  target:
+                    entity_id: "{{ picker }}"
+                  data:
+                    option: "{{ want }}"
+
+  # A spool picked on the dashboard (a user's change only, never a reload or the
+  # sync above) sets the head's spool ID.
+  - id: spoolman_picker_pick
+    alias: "Spoolman: U1 spool picked on the dashboard"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_select.u1_t0_spool
+          - input_select.u1_t1_spool
+          - input_select.u1_t2_spool
+          - input_select.u1_t3_spool
+        not_to:
+          - unavailable
+          - unknown
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.context.user_id is not none }}"
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: "input_number.{{ trigger.entity_id.split('.')[1] }}_id"
+        data:
+          value: >-
+            {% set m = trigger.to_state.state | regex_findall('^#(\\d+) ') %}
+            {{ m[0] | int if m else 0 }}
+
+  - id: spoolman_low_stock
+    alias: "Spoolman: low filament warning"
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: sensor.spoolman_spools
+      - trigger: state
+        entity_id:
+          - input_number.u1_t0_spool_id
+          - input_number.u1_t1_spool_id
+          - input_number.u1_t2_spool_id
+          - input_number.u1_t3_spool_id
+    conditions:
+      # Not while Spoolman is unreachable: that would forget who was warned.
+      - condition: template
+        value_template: "{{ has_value('sensor.spoolman_spools') }}"
+    actions:
+      - variables:
+          assigned: >-
+            {{ [states('input_number.u1_t0_spool_id') | int(0), states('input_number.u1_t1_spool_id') | int(0),
+                states('input_number.u1_t2_spool_id') | int(0), states('input_number.u1_t3_spool_id') | int(0)]
+               | select('gt', 0) | list }}
+          low: >-
+            {% set ns = namespace(l=[]) %}
+            {% for s in state_attr('sensor.spoolman_spools', 'spools') | default([], true) %}
+              {% if s.remaining < 100 or (s.id in assigned and s.remaining < 150) %}
+                {% set ns.l = ns.l + [s] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.l }}
+          warned: >-
+            {{ states('input_text.spoolman_low_notified') | regex_findall('\\d+') | map('int') | list }}
+          new: "{{ low | rejectattr('id', 'in', warned) | list }}"
+          still: "{{ low | map(attribute='id') | list }}"
+      - repeat:
+          for_each: "{{ new }}"
+          sequence:
+            - action: notify.mobile_app_arsenis_iphone
+              data:
+                title: Filament running low
+                message: >-
+                  {% set s = repeat.item %}
+                  {%- for i in range(4) %}{% if states('input_number.u1_t' ~ i ~ '_spool_id') | int(0) == s.id %}T{{ i }}: {% endif %}{% endfor -%}
+                  #{{ s.id }} {{ s.vendor }} {{ s.name }}{{ (' (' ~ s.material ~ ')') if s.material else '' }}
+                  has {{ s.remaining }} g left{{ (', in ' ~ s.location) if s.location else '' }}.
+                data:
+                  tag: "spoolman_low_{{ repeat.item.id }}"
+                  group: spoolman
+                  url: /dashboard-printing/printing
+      # Remember who was warned ("#3 #12"); drop spools that are no longer low.
+      - variables:
+          remember: >-
+            {{ (warned | select('in', still) | list + new | map(attribute='id') | list) | unique
+               | map('string') | map('regex_replace', '^', '#') | join(' ') }}
+      - if:
+          - condition: template
+            value_template: "{{ remember | string != states('input_text.spoolman_low_notified') }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.spoolman_low_notified
+            data:
+              value: "{{ (remember | string)[:255] }}"

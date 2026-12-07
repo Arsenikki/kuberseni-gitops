@@ -76,6 +76,28 @@ in
           r
       ) (lib.importJSON ./dhcp-reservations.json);
     };
+    # IoT VLAN 20 (the UniFi IoT SSID tags it): internet, reachable from the LAN and
+    # the tailnet, no way into either. Host octets match the address plan's IoT block
+    # on the LAN (.150-.179 reserved, codex network/README.md); the pool stays clear of it.
+    # Reservations here, not in dhcp-reservations.json (that one mirrors OpenTofu).
+    iot = {
+      enable = true;
+      vlanId = 20;
+      subnet = "192.168.20.0/24";
+      address = "192.168.20.1";
+      pool = "192.168.20.200 - 192.168.20.249";
+      reservations = [
+        {
+          # Snapmaker U1 3D printer (Moonraker 7125, web 80, MQTT 8883/1884).
+          hostname = "lava";
+          mac = "28:2d:06:27:54:4c";
+          ip = "192.168.20.165";
+        }
+      ];
+    };
+    # Discovery (Cast, AirPlay, HomeKit, printers) between the LAN and IoT: phones and
+    # Home Assistant (hostNetwork on the nodes) find IoT devices, and the reverse.
+    mdnsReflector.enable = true;
     # arsenikki.casa answered locally: every ingress is behind Traefik's LoadBalancer IP,
     # so one wildcard covers them, plus the hosts that aren't behind Traefik. The LAN
     # (and the tailnet, once it uses gw for this domain) resolves its own services

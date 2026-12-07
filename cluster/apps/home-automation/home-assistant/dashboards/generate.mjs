@@ -10,6 +10,7 @@ const DASHBOARDS = {
   'dashboard-media': ['media.mjs'],
   'dashboard-climate': ['climate.mjs'],
   'dashboard-homelab': ['homelab.mjs'],
+  'dashboard-printing': ['printing.mjs'],
   'kitchen-tablet': ['nixie.mjs', 'kitchen'],
   'bedroom-tablet': ['nixie.mjs', 'bedroom'],
   'living-room-projector': ['nixie.mjs', 'projector'],

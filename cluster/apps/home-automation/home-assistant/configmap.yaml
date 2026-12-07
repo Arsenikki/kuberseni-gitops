@@ -25,8 +25,8 @@ data:
     # Dashboards generated from dashboards/src (node dashboards/generate.mjs),
     # shipped as the home-assistant-dashboards ConfigMap. YAML mode: not editable in
     # the UI, git is the source. HA re-reads a file when it changes and the sidecar
-    # tells open screens to refresh. Home, Media, Climate & Energy and Homelab
-    # (admins only) are in the sidebar; the device dashboards (tablets,
+    # tells open screens to refresh. Home, Media, Climate & Energy, Homelab
+    # (admins only) and 3D Printing are in the sidebar; the device dashboards (tablets,
     # projector) are hidden from it.
     lovelace:
       dashboards:
@@ -55,6 +55,12 @@ data:
           icon: mdi:server-network
           show_in_sidebar: true
           require_admin: true
+        dashboard-printing:
+          mode: yaml
+          filename: dashboards/dashboard-printing.json
+          title: 3D Printing
+          icon: mdi:printer-3d
+          show_in_sidebar: true
         kitchen-tablet:
           mode: yaml
           filename: dashboards/kitchen-tablet.json
@@ -98,6 +104,8 @@ data:
           exclude_entity_globs:
             - switch.adaptive_lighting_*_adapt_*
             - switch.*_do_not_disturb
+            # The 3D printer's settings switches (light, AI checks, ...) stay out of Apple Home.
+            - switch.snapmaker_u1_*
       - name: virtual_accessories
         port: 21065
         filter:
