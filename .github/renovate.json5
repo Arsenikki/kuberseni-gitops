@@ -88,6 +88,13 @@
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
+    // Sonarr v5 (5.0.0.x) is still pre-release upstream and runs an irreversible SQLite
+    // migration on sonarr.db. Remove this rule once Sonarr publishes a non-prerelease v5.
+    {
+      "description": ["Sonarr v5 is still pre-release upstream; stay on v4 until a stable v5 ships"],
+      "matchPackageNames": ["ghcr.io/home-operations/sonarr"],
+      "allowedVersions": "<5"
+    },
     // automerge
     {
       "description": ["Auto merge Github Actions"],
