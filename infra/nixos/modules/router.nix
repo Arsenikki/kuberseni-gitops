@@ -8,6 +8,12 @@
 #   - WAN -> LAN is allowed only for portForwards.
 #   - Tailscale: tailnet -> LAN/WAN (subnet router, exit node) and LAN -> tailnet are
 #     allowed. The tailnet's own policy decides which peers may use them.
+#   - IoT (optional, a tagged VLAN on br-lan): IoT -> WAN is allowed and masqueraded;
+#     LAN and tailnet -> IoT are allowed; IoT -> LAN/tailnet only as replies. The
+#     router accepts only DHCP, DNS, ICMP (and mDNS, below) from IoT.
+#   - mDNS reflector (optional, needs IoT): Avahi on the router repeats mDNS between
+#     the LAN and IoT, so discovery works across them. The router accepts UDP 5353
+#     from those two interfaces only; nothing is reflected to the WAN or the tailnet.
 #   - Drops are logged (rate-limited) to the kernel log with an "nft-drop-" prefix.
 { config, lib, ... }:
 let
@@ -16,7 +22,19 @@ let
 
   wanIf = if cfg.wan.type == "pppoe" then "ppp0" else cfg.wan.interface;
   lanIf = "br-lan";
-  prefixLength = lib.last (lib.splitString "/" cfg.lan.subnet);
+  prefixOf = subnet: lib.last (lib.splitString "/" subnet);
+  prefixLength = prefixOf cfg.lan.subnet;
+
+  iot = cfg.iot;
+  # The IoT VLAN's interface (a VLAN device on br-lan).
+  iotIf = "iot";
+  mdns = cfg.mdnsReflector;
+  # The interfaces Avahi reflects between.
+  mdnsIfs = [
+    lanIf
+    iotIf
+  ];
+  mdnsIfSet = lib.concatMapStringsSep ", " (i: "\"${i}\"") mdnsIfs;
   ports = ps: lib.concatMapStringsSep ", " toString ps;
 
   ts = cfg.tailscale;
@@ -26,11 +44,42 @@ let
   # which a reload of our ruleset flushes. It has to be in the `set` flags: the up
   # flags only run when logging in with an auth key, and gw takes over an existing node.
   tsFlags = [
-    "--advertise-routes=${cfg.lan.subnet}"
+    "--advertise-routes=${lib.concatStringsSep "," ([ cfg.lan.subnet ] ++ lib.optional iot.enable iot.subnet)}"
     "--accept-dns=false"
     "--netfilter-mode=off"
   ]
   ++ lib.optional ts.exitNode "--advertise-exit-node";
+  # Zones the tailnet reaches through the subnet router (masqueraded, snatSubnetRoutes).
+  tsSnatIfs = lib.concatMapStringsSep ", " (i: "\"${i}\"") ([ lanIf ] ++ lib.optional iot.enable iotIf);
+
+  reservationType = types.submodule {
+    options = {
+      hostname = mkOption { type = types.str; };
+      mac = mkOption { type = types.str; };
+      ip = mkOption { type = types.str; };
+      dnsServers = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = "Per-reservation DNS servers (DHCP option 6); empty inherits the subnet's.";
+      };
+    };
+  };
+
+  keaReservation =
+    r:
+    {
+      hw-address = lib.toLower r.mac;
+      ip-address = r.ip;
+      inherit (r) hostname;
+    }
+    // lib.optionalAttrs (r.dnsServers != [ ]) {
+      option-data = [
+        {
+          name = "domain-name-servers";
+          data = lib.concatStringsSep ", " r.dnsServers;
+        }
+      ];
+    };
 
   forwardRules = lib.concatMapStrings (f: ''
     iifname "${wanIf}" ${f.proto} dport ${toString f.port} dnat to ${f.to}:${toString (if f.toPort == null then f.port else f.toPort)}${lib.optionalString (f.description != "") " comment \"${f.description}\""}
@@ -135,23 +184,45 @@ in
         description = "Lease lifetime in seconds (default 7 days).";
       };
       reservations = mkOption {
-        type = types.listOf (
-          types.submodule {
-            options = {
-              hostname = mkOption { type = types.str; };
-              mac = mkOption { type = types.str; };
-              ip = mkOption { type = types.str; };
-              dnsServers = mkOption {
-                type = types.listOf types.str;
-                default = [ ];
-                description = "Per-reservation DNS servers (DHCP option 6); empty inherits dhcp.dnsServers.";
-              };
-            };
-          }
-        );
+        type = types.listOf reservationType;
         default = [ ];
       };
     };
+
+    iot = {
+      enable = lib.mkEnableOption ''
+        an IoT zone: a tagged VLAN on br-lan with its own subnet, DHCP and DNS. It
+        reaches the internet only; the LAN and the tailnet reach it'';
+      vlanId = mkOption {
+        type = types.ints.between 1 4094;
+        default = 20;
+        description = "802.1Q VLAN id (tagged by the Wi-Fi AP); also the zone's Kea subnet id.";
+      };
+      subnet = mkOption {
+        type = types.str;
+        example = "192.168.20.0/24";
+      };
+      address = mkOption {
+        type = types.str;
+        example = "192.168.20.1";
+        description = "The router's address on the IoT VLAN: the clients' gateway and DNS server.";
+      };
+      pool = mkOption {
+        type = types.either types.str (types.listOf types.str);
+        example = "192.168.20.200 - 192.168.20.249";
+        description = "Dynamic range(s) handed out by Kea on the IoT VLAN.";
+      };
+      reservations = mkOption {
+        type = types.listOf reservationType;
+        default = [ ];
+        description = "IoT DHCP reservations. Kept apart from dhcp.reservations (the LAN's, checked against OpenTofu).";
+      };
+    };
+
+    mdnsReflector.enable = lib.mkEnableOption ''
+      an mDNS reflector (Avahi) between the LAN and the IoT VLAN, so each side can
+      discover the other's devices (Cast, AirPlay, HomeKit, printers). The router
+      publishes nothing itself and never listens on the WAN or the tailnet'';
 
     portForwards = mkOption {
       type = types.listOf (
@@ -254,21 +325,33 @@ in
     assertions =
       let
         dups =
-          key:
+          rs: key:
           lib.attrNames (
             lib.filterAttrs (_: n: n > 1) (
-              lib.foldl' (acc: r: acc // { ${key r} = (acc.${key r} or 0) + 1; }) { } cfg.dhcp.reservations
+              lib.foldl' (acc: r: acc // { ${key r} = (acc.${key r} or 0) + 1; }) { } rs
             )
           );
+        checks = opt: rs: [
+          {
+            assertion = dups rs (r: r.ip) == [ ];
+            message = "homelab.router.${opt}: duplicate IPs: ${toString (dups rs (r: r.ip))}";
+          }
+          {
+            assertion = dups rs (r: lib.toLower r.mac) == [ ];
+            message = "homelab.router.${opt}: duplicate MACs: ${toString (dups rs (r: lib.toLower r.mac))}";
+          }
+        ];
       in
-      [
+      checks "dhcp.reservations" cfg.dhcp.reservations
+      ++ lib.optionals iot.enable (checks "iot.reservations" iot.reservations)
+      ++ [
         {
-          assertion = dups (r: r.ip) == [ ];
-          message = "homelab.router.dhcp.reservations: duplicate IPs: ${toString (dups (r: r.ip))}";
+          assertion = !iot.enable || iot.vlanId != 1;
+          message = "homelab.router.iot.vlanId: 1 is the LAN's Kea subnet id";
         }
         {
-          assertion = dups (r: lib.toLower r.mac) == [ ];
-          message = "homelab.router.dhcp.reservations: duplicate MACs: ${toString (dups (r: lib.toLower r.mac))}";
+          assertion = !mdns.enable || iot.enable;
+          message = "homelab.router.mdnsReflector needs homelab.router.iot (it reflects between the LAN and IoT)";
         }
       ];
 
@@ -296,6 +379,12 @@ in
               ct state vmap { established : accept, related : accept, invalid : drop }
               iifname "lo" accept
               iifname "${lanIf}" jump lan_input
+              ${lib.optionalString iot.enable ''iifname "${iotIf}" jump iot_input''}
+              ${lib.optionalString mdns.enable ''
+                # mDNS for the reflector, from the LAN and IoT only (not in lan_input,
+                # which the tailnet shares). Before the multicast drop below.
+                iifname { ${mdnsIfSet} } udp dport 5353 accept
+              ''}
               ${lib.optionalString ts.enable ''
                 iifname "${tsIf}" jump lan_input
                 # Direct (peer-to-peer) WireGuard connections instead of DERP relays.
@@ -319,6 +408,13 @@ in
               ${lib.optionalString (cfg.lan.allowedTCPPorts != [ ]) "tcp dport { ${ports cfg.lan.allowedTCPPorts} } accept"}
             }
 
+            # IoT gets DHCP, DNS and ICMP from the router (plus mDNS, see input), nothing else.
+            chain iot_input {
+              meta l4proto icmp accept
+              udp dport 67 accept
+              meta l4proto { tcp, udp } th dport 53 accept
+            }
+
             chain forward {
               type filter hook forward priority filter; policy drop;
               # PPPoE has a smaller MTU: clamp the TCP MSS both ways, so neither end
@@ -329,9 +425,16 @@ in
               '' else "tcp flags syn tcp option maxseg size set rt mtu"}
               ct state vmap { established : accept, related : accept, invalid : drop }
               iifname "${lanIf}" oifname "${wanIf}" accept
+              ${lib.optionalString iot.enable ''
+                # IoT: out to the internet, and reachable from the LAN. IoT -> LAN and
+                # IoT -> tailnet only as replies (the ct state rule above).
+                iifname "${iotIf}" oifname "${wanIf}" accept
+                iifname "${lanIf}" oifname "${iotIf}" accept
+              ''}
               ${lib.optionalString ts.enable ''
                 iifname "${tsIf}" oifname "${lanIf}" accept
                 iifname "${lanIf}" oifname "${tsIf}" accept
+                ${lib.optionalString iot.enable ''iifname "${tsIf}" oifname "${iotIf}" accept''}
                 ${lib.optionalString ts.exitNode ''iifname "${tsIf}" oifname "${wanIf}" accept''}
               ''}
               # Port forwards (DNAT'd in table ip nat).
@@ -352,7 +455,7 @@ in
               ${lib.optionalString ts.enable ''
                 # LAN -> tailnet: peers only route 100.64.0.0/10 back, not the LAN subnet.
                 oifname "${tsIf}" masquerade
-                ${lib.optionalString ts.snatSubnetRoutes ''oifname "${lanIf}" ip saddr 100.64.0.0/10 masquerade''}
+                ${lib.optionalString ts.snatSubnetRoutes ''oifname { ${tsSnatIfs} } ip saddr 100.64.0.0/10 masquerade''}
               ''}
             }
           }
@@ -362,11 +465,24 @@ in
 
     systemd.network = {
       enable = true;
-      netdevs."20-br-lan".netdevConfig = {
-        Kind = "bridge";
-        Name = lanIf;
+      netdevs = {
+        "20-br-lan".netdevConfig = {
+          Kind = "bridge";
+          Name = lanIf;
+        }
+        // lib.optionalAttrs (cfg.lan.macAddress != null) { MACAddress = cfg.lan.macAddress; };
       }
-      // lib.optionalAttrs (cfg.lan.macAddress != null) { MACAddress = cfg.lan.macAddress; };
+      # br-lan isn't VLAN-filtering: tagged frames from the LAN ports reach br-lan as
+      # they are, and this VLAN device on top of it takes the ones tagged vlanId.
+      // lib.optionalAttrs iot.enable {
+        "30-vlan-iot" = {
+          netdevConfig = {
+            Kind = "vlan";
+            Name = iotIf;
+          };
+          vlanConfig.Id = iot.vlanId;
+        };
+      };
       networks = {
         "10-wan" = {
           matchConfig.Name = cfg.wan.interface;
@@ -389,6 +505,19 @@ in
         "40-br-lan" = {
           matchConfig.Name = lanIf;
           address = [ "${cfg.lan.address}/${prefixLength}" ];
+          vlan = lib.optional iot.enable iotIf;
+          networkConfig = {
+            ConfigureWithoutCarrier = true;
+            LinkLocalAddressing = "no";
+            IPv6AcceptRA = false;
+          };
+          linkConfig.RequiredForOnline = "no";
+        };
+      }
+      // lib.optionalAttrs iot.enable {
+        "50-vlan-iot" = {
+          matchConfig.Name = iotIf;
+          address = [ "${iot.address}/${prefixOf iot.subnet}" ];
           networkConfig = {
             ConfigureWithoutCarrier = true;
             LinkLocalAddressing = "no";
@@ -459,7 +588,7 @@ in
       '';
     };
 
-    # DNS forwarder on the LAN address. DHCP clients get dhcp.dnsServers directly, but
+    # DNS forwarder on the LAN (and IoT) address. DHCP clients get dhcp.dnsServers directly, but
     # hosts with static config (the Proxmox nodes) use the router for DNS.
     services.unbound = {
       enable = true;
@@ -469,14 +598,16 @@ in
           interface = [
             "127.0.0.1"
             cfg.lan.address
-          ];
+          ]
+          ++ lib.optional iot.enable iot.address;
           # br-lan may not have its address yet when Unbound starts.
           ip-freebind = true;
           access-control = [
             "127.0.0.0/8 allow"
             "${cfg.lan.subnet} allow"
             "100.64.0.0/10 allow"
-          ];
+          ]
+          ++ lib.optional iot.enable "${iot.subnet} allow";
         }
         # localDns: a redirect zone answers every name under the domain with the
         # wildcard address (Unbound has no wildcard local-data otherwise); each host
@@ -504,7 +635,7 @@ in
       enable = true;
       settings = {
         interfaces-config = {
-          interfaces = [ lanIf ];
+          interfaces = [ lanIf ] ++ lib.optional iot.enable iotIf;
           # br-lan can come up after Kea; keep retrying instead of serving nothing.
           service-sockets-max-retries = 60;
           service-sockets-retry-wait-time = 5000;
@@ -538,24 +669,27 @@ in
                     lib.concatStringsSep ", " cfg.dhcp.dnsServers;
               }
             ];
-            reservations = map (
-              r:
-              {
-                hw-address = lib.toLower r.mac;
-                ip-address = r.ip;
-                inherit (r) hostname;
-              }
-              // lib.optionalAttrs (r.dnsServers != [ ]) {
-                option-data = [
-                  {
-                    name = "domain-name-servers";
-                    data = lib.concatStringsSep ", " r.dnsServers;
-                  }
-                ];
-              }
-            ) cfg.dhcp.reservations;
+            reservations = map keaReservation cfg.dhcp.reservations;
           }
-        ];
+        ]
+        # IoT clients always get the router as DNS (they can't reach anything else on the LAN).
+        ++ lib.optional iot.enable {
+          id = iot.vlanId;
+          subnet = iot.subnet;
+          interface = iotIf;
+          pools = map (pool: { inherit pool; }) (lib.toList iot.pool);
+          option-data = [
+            {
+              name = "routers";
+              data = iot.address;
+            }
+            {
+              name = "domain-name-servers";
+              data = iot.address;
+            }
+          ];
+          reservations = map keaReservation iot.reservations;
+        };
       };
     };
 
@@ -568,6 +702,26 @@ in
         tsFlags
         ++ lib.optional (ts.loginServer != null) "--login-server=${ts.loginServer}";
       extraSetFlags = tsFlags;
+    };
+
+    # mDNS reflector. Avahi binds 0.0.0.0:5353 but only joins the multicast group on,
+    # sends on and accepts packets from allowInterfaces; the firewall above drops 5353
+    # from everywhere else anyway. It reflects every service type, both ways.
+    services.avahi = lib.mkIf mdns.enable {
+      enable = true;
+      reflector = true;
+      allowInterfaces = mdnsIfs;
+      denyInterfaces = [ wanIf ] ++ lib.optional ts.enable tsIf;
+      allowPointToPoint = false;
+      ipv4 = true;
+      # The stack is IPv4 only.
+      ipv6 = false;
+      wideArea = false;
+      # Publish nothing about the router (no hostname, addresses or workstation record).
+      publish.enable = false;
+      nssmdns4 = false;
+      # The nftables ruleset is the firewall (networking.firewall is off).
+      openFirewall = false;
     };
 
     services.prometheus.exporters.kea = {

@@ -126,7 +126,7 @@ spec:
             - name: JEEVES_BOARD_PUBLIC_URL
               value: "https://jeeves.arsenikki.casa"
             # Plugin host on (config.json is merged, so installed plugins persist). The jeeves
-            # plugin (Arsenikki/paseo-jeeves-plugin) reads cards from the in-cluster board API.
+            # plugin (Arsenikki/paseo-plugins, plugins/jeeves) reads cards from the in-cluster board API.
             - name: PASEO_PLUGINS_ENABLED
               value: "1"
             # Persistent repo-local .worktrees/* + archive cleanup plugin and guidance.
