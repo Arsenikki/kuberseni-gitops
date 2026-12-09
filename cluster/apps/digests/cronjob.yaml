@@ -44,7 +44,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: digests
-              image: ghcr.io/arsenikki/digests:0.7.0
+              image: ghcr.io/arsenikki/digests:0.7.1
               args: ["run"]
               env:
                 - name: DIGESTS_CONFIG
