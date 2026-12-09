@@ -35,7 +35,7 @@ spec:
       containers:
         - name: orcaslicer
           # >= 2.5.1: earlier builds drop the :7125 port from a saved Moonraker host.
-          image: lscr.io/linuxserver/orcaslicer:v2.5.3-ls55
+          image: lscr.io/linuxserver/orcaslicer:v2.5.3-ls56
           imagePullPolicy: IfNotPresent
           env:
             - { name: PUID, value: "1000" }
