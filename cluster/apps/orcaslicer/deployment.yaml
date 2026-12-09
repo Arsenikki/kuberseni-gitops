@@ -1,0 +1,107 @@
+---
+# linuxserver/orcaslicer (Selkies): upstream OrcaSlicer streamed to the browser
+# over a WebSocket on :3000. Reach it at https://orca.arsenikki.casa (internal
+# only) behind Authentik forward-auth. Layout copied from cluster/apps/chrome.
+#
+# Security: the pod is a desktop with a browser in it. The CiliumNetworkPolicy
+# (networkpolicy.yaml) is the real boundary: it only lets the pod reach the
+# printer and the public internet on 443.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orcaslicer
+  namespace: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # single RWO PVC: a RollingUpdate would deadlock on the volume
+  selector:
+    matchLabels:
+      app: orcaslicer
+  template:
+    metadata:
+      labels:
+        app: orcaslicer
+        app.kubernetes.io/part-of: orcaslicer
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000          # /config writable by the abc (PUID 1000) user
+        seccompProfile:
+          type: RuntimeDefault
+      priorityClassName: kuberseni-low
+      containers:
+        - name: orcaslicer
+          # >= 2.5.1: earlier builds drop the :7125 port from a saved Moonraker host.
+          image: lscr.io/linuxserver/orcaslicer:v2.5.3-ls56
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: "Europe/London" }
+            - { name: TITLE, value: "orca.arsenikki.casa" }
+            # No Selkies basic-auth (CUSTOM_USER/PASSWORD unset): Authentik is the
+            # gate. The Service is ClusterIP-only and the network policy only
+            # admits :3000 from Traefik.
+            # Only this origin may open the streaming WebSocket (CSWSH).
+            - { name: SELKIES_ALLOWED_ORIGINS, value: "https://orca.arsenikki.casa" }
+            # No in-session terminal or sudo...
+            - { name: HARDEN_DESKTOP, value: "true" }
+            - { name: DISABLE_SUDO, value: "true" }
+            - { name: DISABLE_TERMINALS, value: "true" }
+            # ...but keep file transfers: HARDEN_DESKTOP turns them off, and
+            # uploading STLs / downloading G-code and 3MFs is the point.
+            - { name: SELKIES_FILE_TRANSFERS, value: "upload,download" }
+            - { name: SELKIES_ENABLE_CLIPBOARD, value: "true" }
+            # Relaunch OrcaSlicer if it's closed or crashes.
+            - { name: RESTART_APP, value: "true" }
+            - { name: DISABLE_IPV6, value: "true" }
+          ports:
+            - { containerPort: 3000, name: http, protocol: TCP }
+          resources:
+            # Initial guess (slicing is bursty); re-measure after 14 days.
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi          # must cover OrcaSlicer + the 1Gi RAM-backed /dev/shm
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: dshm, mountPath: /dev/shm }
+          readinessProbe:
+            tcpSocket: { port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket: { port: 3000 }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 3
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: orcaslicer-config
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orcaslicer
+  namespace: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+spec:
+  # ClusterIP only. Only Traefik may reach :3000 (networkpolicy.yaml).
+  type: ClusterIP
+  selector:
+    app: orcaslicer
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000

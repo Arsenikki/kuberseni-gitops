@@ -28,6 +28,7 @@ configMapGenerator:
       - blueprints/app-lidarr.yaml
       - blueprints/app-longhorn.yaml
       - blueprints/app-music-assistant.yaml
+      - blueprints/app-orcaslicer.yaml
       - blueprints/app-overseerr.yaml
       - blueprints/app-prowlarr.yaml
       - blueprints/app-qbittorrent.yaml
@@ -35,6 +36,7 @@ configMapGenerator:
       - blueprints/app-readarr.yaml
       - blueprints/app-resepti.yaml
       - blueprints/app-sonarr.yaml
+      - blueprints/app-spoolman.yaml
       - blueprints/app-tautulli.yaml
       - blueprints/app-whoami.yaml
       - blueprints/app-zigbee2mqtt.yaml

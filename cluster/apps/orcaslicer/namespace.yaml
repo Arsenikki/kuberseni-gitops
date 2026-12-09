@@ -1,0 +1,18 @@
+---
+# Dedicated namespace so the CiliumNetworkPolicy has a clean blast-radius
+# boundary (the pod is a desktop with a browser in it).
+#
+# PSA "baseline": unlike chrome, OrcaSlicer has no Chromium sandbox that needs
+# seccomp Unconfined, so the pod runs with RuntimeDefault. If the WebKit-based
+# Home/Device tabs come up blank, first try WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+# in deployment.yaml; only fall back to privileged + Unconfined (like chrome)
+# if that doesn't help.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: orcaslicer
+  labels:
+    app.kubernetes.io/part-of: orcaslicer
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/audit: baseline
