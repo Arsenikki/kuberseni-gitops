@@ -140,7 +140,8 @@
       "automerge": true,
       "automergeType": "pr",
       "rebaseWhen": "behind-base-branch",
-      "addLabels": ["jeeves/dev"]
+      "addLabels": ["jeeves/dev"],
+      "sourceUrl": "https://github.com/Arsenikki/jeeves"
     },
     {
       "description": ["Jeeves prod + board: one PR per release; merging it is the promotion"],
@@ -150,7 +151,8 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional",
       "automerge": false,
       "groupName": "jeeves prod",
-      "addLabels": ["jeeves/prod"]
+      "addLabels": ["jeeves/prod"],
+      "sourceUrl": "https://github.com/Arsenikki/jeeves"
     },
     // Our own apps: each repo cuts vX.Y.Z with semantic-release and pushes
     // ghcr.io/arsenikki/<app>:X.Y.Z (no "v") plus :sha-<gitsha>. Renovate proposes
@@ -188,27 +190,39 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/arsenikki/digests"],
       "groupName": "digests",
-      "addLabels": ["own-app/digests"]
+      "addLabels": ["own-app/digests"],
+      // Our images carry no org.opencontainers.image.source label, so Renovate
+      // can't find the repo; this points it there for the release notes.
+      "sourceUrl": "https://github.com/Arsenikki/digests"
     },
     {
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/arsenikki/resepti"],
       "groupName": "resepti",
-      "addLabels": ["own-app/resepti"]
+      "addLabels": ["own-app/resepti"],
+      // Our images carry no org.opencontainers.image.source label, so Renovate
+      // can't find the repo; this points it there for the release notes.
+      "sourceUrl": "https://github.com/Arsenikki/resepti"
     },
     {
       // coachi api/mcp + coachi-paseo (and any other coachi-* image) share a release.
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/arsenikki/coachi", "ghcr.io/arsenikki/coachi-*"],
       "groupName": "coachi",
-      "addLabels": ["own-app/coachi"]
+      "addLabels": ["own-app/coachi"],
+      // Our images carry no org.opencontainers.image.source label, so Renovate
+      // can't find the repo; this points it there for the release notes.
+      "sourceUrl": "https://github.com/Arsenikki/coachi"
     },
     {
       // paseo-apps, paseo-generic and paseo-jeeves: merging restarts all three daemons.
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/arsenikki/paseo-homelab"],
       "groupName": "paseo-homelab",
-      "addLabels": ["own-app/paseo-homelab"]
+      "addLabels": ["own-app/paseo-homelab"],
+      // Our images carry no org.opencontainers.image.source label, so Renovate
+      // can't find the repo; this points it there for the release notes.
+      "sourceUrl": "https://github.com/Arsenikki/paseo-homelab"
     },
     // linuxserver images tag as vX.Y.Z-lsNN. Docker versioning reads "-lsNN" as a
     // compatibility suffix that must match exactly, so the image would never be bumped.
