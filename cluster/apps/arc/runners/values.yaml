@@ -57,7 +57,7 @@ template:
       # Copies the runner's externals (node runtimes for JS actions) where the dind
       # daemon can mount them into container jobs/actions.
       - name: init-dind-externals
-        image: ghcr.io/actions/actions-runner:2.338.2
+        image: ghcr.io/actions/actions-runner:2.339.0
         command: [cp, -r, /home/runner/externals/., /home/runner/tmpDir/]
         volumeMounts:
           - name: dind-externals
@@ -112,7 +112,7 @@ template:
             mountPath: /var/lib/docker
     containers:
       - name: runner
-        image: ghcr.io/actions/actions-runner:2.338.2
+        image: ghcr.io/actions/actions-runner:2.339.0
         command: [/home/runner/run.sh]
         env:
           - name: DOCKER_HOST
