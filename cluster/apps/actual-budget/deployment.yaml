@@ -36,7 +36,7 @@ spec:
       priorityClassName: kuberseni-low
       containers:
         - name: actual-budget
-          image: docker.io/actualbudget/actual-server:26.11.0
+          image: docker.io/actualbudget/actual-server:26.12.0
           ports:
             - name: http
               containerPort: 5006
