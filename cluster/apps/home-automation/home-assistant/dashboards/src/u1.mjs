@@ -15,11 +15,12 @@ export const u1Is = (...st) => [{ condition: 'state', entity: U1_STATE, state: s
 // After a finish, failure or cancel, until someone taps Plate cleared.
 export const u1NeedsClearing = [{ condition: 'state', entity: U1_PLATE, state: 'off' }, ...u1Is('complete', 'cancelled', 'error')];
 
-// "Printing 45% · layer 30/110 · done 20:15", "Paused 45%", "Finished: remove the print", "Idle"
+// "Preparing", "Printing 45% · layer 30/110 · done 20:15", "Paused 45%", "Finished: remove the print", "Idle"
 export const u1Status = `{% set st = states('${U1_STATE}') %}{% set p = states('sensor.${U1}_print_progress') | float(0) | round(0) | int %}`
+  + `{% set layer = states('sensor.${U1}_current_layer') | int(0) %}`
   + `{% set eta = states('sensor.${U1}_print_eta') %}`
-  + `{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.${U1}_current_layer') }}/{{ states('sensor.${U1}_total_layers') }}`
-  + `{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}`
+  + `{% if st == 'printing' %}{% if layer < 1 %}Preparing{% else %}Printing {{ p }}% · layer {{ layer }}/{{ states('sensor.${U1}_total_layers') }}`
+  + `{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% endif %}`
   + `{% elif st == 'paused' %}Paused {{ p }}%`
   + `{% elif is_state('${U1_PLATE}', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print`
   + `{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}`
