@@ -88,6 +88,17 @@
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
+    // app-template v1 (1.5.1) and v2 (2.6.0) values files are incompatible with 5.x
+    // schemas; migrate the remaining 18 apps one PR per app (media apps first,
+    // home-assistant/zigbee2mqtt last — see PR #469 / #1071) before re-enabling
+    // major updates. Apps already on 5.x continue receiving minor/patch bumps.
+    {
+      "description": ["app-template: disable major updates while v1/v2 apps migrate per-app"],
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["app-template"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
     // automerge
     {
       "description": ["Auto merge Github Actions"],
