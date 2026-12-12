@@ -220,10 +220,12 @@ data:
         value_template: "{{ true }}"
         timeout: 10
         scan_interval: 60
+      # NAS storage: the nas Proxmox host serves NFS on its secondary IP .2.
+      # Probe the PVE UI on that IP to prove .2 is up. unique_id kept for history.
       - platform: rest
-        name: "TrueNAS"
+        name: "NAS storage (.2)"
         unique_id: infra_truenas
-        resource: "https://192.168.1.2"
+        resource: "https://192.168.1.2:8006"
         verify_ssl: false
         device_class: connectivity
         value_template: "{{ true }}"
