@@ -1,12 +1,15 @@
 // actual-budget-sync (CronJob, see ../sync.yaml):
 //   1. trigger Actual's bank sync for every linked account (Synci / SimpleFIN);
-//   2. set the off-budget "Trading 212 Stocks ISA" account to the Trading 212 account value
+//   2. link credit-card repayments (bank debit + card credit) as transfers, so they
+//      don't count as spending;
+//   3. set the off-budget "Trading 212 Stocks ISA" account to the Trading 212 account value
 //      with at most one balance-adjustment transaction per day (idempotent).
 // Secrets come from /secrets (ExternalSecret actual-budget-sync). Never log them;
 // amounts are only logged with DEBUG=1 or LOG_LEVEL=debug.
 import * as api from "@actual-app/api";
 import {
   balanceImportedId,
+  findCardRepayments,
   localDate,
   planBalanceAdjustment,
   readSecret,
@@ -22,6 +25,11 @@ const T212_URL = process.env.TRADING212_URL ?? "https://live.trading212.com/api/
 const T212_ACCOUNT = "Trading 212 Stocks ISA";
 // Name the account had before 2026-11-30; renamed in place on the next run.
 const T212_LEGACY_ACCOUNT = "Trading 212";
+// Card account name -> payee keywords seen on the bank side of a repayment.
+const CARD_REPAYMENTS = {
+  "Barclaycard Avios": ["BARCLAYCARD"],
+  Amex: ["AMERICAN EXPRESS", "AMEX"],
+};
 const DEBUG = process.env.DEBUG === "1" || process.env.LOG_LEVEL === "debug";
 
 // @actual-app/api writes its own debug output to the console, including whole
@@ -61,6 +69,30 @@ async function bankSync() {
     log(`bank sync FAILED: ${err.message}`);
     return false;
   }
+}
+
+async function transferPayee(accountId) {
+  return (await api.getPayees()).find((p) => p.transfer_acct === accountId)?.id;
+}
+
+async function linkCardRepayments() {
+  const accounts = await api.getAccounts();
+  const payeeNames = Object.fromEntries((await api.getPayees()).map((p) => [p.id, p.name]));
+  const txByAccount = {};
+  for (const a of accounts.filter((x) => !x.closed && !x.offbudget)) {
+    txByAccount[a.id] = await api.getTransactions(a.id, "2000-01-01", "2100-01-01");
+  }
+  const { pairs, skipped } = findCardRepayments({ accounts, txByAccount, payeeNames, cards: CARD_REPAYMENTS });
+  for (const { bank, card } of pairs) {
+    // Setting the transfer payee on a transaction that already has transfer_id makes
+    // Actual update the linked side instead of inserting a duplicate counterpart.
+    await api.updateTransaction(bank.id, { payee: await transferPayee(card.account), transfer_id: card.id });
+    await api.updateTransaction(card.id, { payee: await transferPayee(bank.account), transfer_id: bank.id });
+  }
+  for (const s of skipped) {
+    log(`card repayment ${s.date} ${s.bankAccount} -> ${s.cardAccount}: ${s.candidates} candidates, not linked`);
+  }
+  log(`card repayments: ${pairs.length} linked, ${skipped.length} left for review`);
 }
 
 async function syncTrading212(auth) {
@@ -134,6 +166,13 @@ async function main() {
     log("budget downloaded");
 
     ok = (await bankSync()) && ok;
+
+    try {
+      await linkCardRepayments();
+    } catch (err) {
+      log(`card repayment linking FAILED: ${err.message}`);
+      ok = false;
+    }
 
     try {
       await syncTrading212(t212Auth);

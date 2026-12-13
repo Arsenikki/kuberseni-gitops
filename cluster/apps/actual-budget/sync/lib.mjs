@@ -51,3 +51,37 @@ export function planBalanceAdjustment({ current, target, existing }) {
   const amount = target - current;
   return amount === 0 ? { action: "none" } : { action: "add", amount };
 }
+
+// Credit-card repayments arrive twice through bank sync: a debit in the bank
+// account and a credit in the card account. Pair them so they can be linked as
+// one transfer (otherwise the repayment counts as spending). A bank debit pairs
+// with an unlinked card credit of the opposite amount within maxDays, only when
+// exactly one candidate exists; ambiguous cases are reported, never guessed.
+//   cards: { "<card account name>": ["PAYEE KEYWORD", ...] }
+//   txByAccount: { [accountId]: transactions }, payeeNames: { [payeeId]: name }
+export function findCardRepayments({ accounts, txByAccount, payeeNames, cards, maxDays = 7 }) {
+  const pairs = [];
+  const skipped = [];
+  const text = (t) => `${t.imported_payee || ""} ${payeeNames[t.payee] || ""}`.toUpperCase();
+  const days = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+  const used = new Set();
+  for (const [cardName, keywords] of Object.entries(cards)) {
+    const card = accounts.find((a) => a.name === cardName && !a.closed);
+    if (!card) continue;
+    for (const bank of accounts.filter((a) => !a.closed && !a.offbudget && !cards[a.name])) {
+      for (const b of txByAccount[bank.id] || []) {
+        if (b.transfer_id || b.amount >= 0 || !keywords.some((k) => text(b).includes(k.toUpperCase()))) continue;
+        const candidates = (txByAccount[card.id] || []).filter(
+          (c) => !c.transfer_id && !used.has(c.id) && c.amount === -b.amount && days(c.date, b.date) <= maxDays,
+        );
+        if (candidates.length === 1) {
+          used.add(candidates[0].id);
+          pairs.push({ bank: b, card: candidates[0], bankAccount: bank.name, cardAccount: cardName });
+        } else {
+          skipped.push({ date: b.date, bankAccount: bank.name, cardAccount: cardName, candidates: candidates.length });
+        }
+      }
+    }
+  }
+  return { pairs, skipped };
+}
