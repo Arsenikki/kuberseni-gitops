@@ -114,6 +114,20 @@ collectors:
           enabled = true
         }
       }
+
+      // node-exporter on the nas Proxmox host (Debian package, listens on 192.168.1.12:9100),
+      // which imports pool "main" and serves the media NFS share. Its textfile collector
+      // adds SMART (smartmon timer) and zpool capacity/errors/scrub (infra/nas/zpool-textfile.py).
+      // Alerts: group "nas" in observability/prometheusrules.yaml.
+      prometheus.scrape "nas_node" {
+        targets         = [{"__address__" = "192.168.1.12:9100", "instance" = "nas"}]
+        job_name        = "nas-node-exporter"
+        scrape_interval = "60s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
     # Clustering is required by the cluster-metrics feature (target sharding/dedup).
     alloy:
       clustering:

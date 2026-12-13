@@ -162,6 +162,101 @@ spec:
           annotations:
             summary: "Backup CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has never succeeded"
 
+    # nas Proxmox host: imports pool "main" (2-disk mirror) and serves the media NFS share.
+    # Scraped by alloy-metrics (job nas-node-exporter). zpool_* come from the textfile
+    # script infra/nas/zpool-textfile.py, smartmon_* from the Debian smartmon timer.
+    # The host's own mail (ZED) goes nowhere, so these are the only pool/disk alerts.
+    - name: nas
+      rules:
+        - alert: ZfsPoolNotOnline
+          expr: |
+            up{job="nas-node-exporter"} == 1
+              unless on (instance) (node_zfs_zpool_state{job="nas-node-exporter",zpool="main",state="online"} == 1)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool main on {{ $labels.instance }} is not ONLINE (degraded, faulted or not imported)"
+        - alert: ZfsPoolDataErrors
+          expr: zpool_data_errors{job="nas-node-exporter"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} reports data errors (zpool status -v)"
+        # Counters stay up until `zpool clear`, so this keeps firing until someone looks.
+        - alert: ZfsDeviceErrors
+          expr: sum by (instance, pool, vdev) (zpool_vdev_errors{job="nas-node-exporter"}) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS {{ $labels.pool }}/{{ $labels.vdev }} has {{ $value }} read/write/checksum errors"
+        - alert: ZfsScrubFoundErrors
+          expr: zpool_scrub_last_errors{job="nas-node-exporter"} > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Last scrub of ZFS pool {{ $labels.pool }} found {{ $value }} errors"
+        # zfsutils scrubs on the second Sunday of each month; a scrub of main took 9 days.
+        - alert: ZfsScrubOverdue
+          expr: |
+            time() - zpool_scrub_last_completed_timestamp_seconds{job="nas-node-exporter"} > 40 * 86400
+              and on (instance, pool) zpool_scrub_in_progress == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} has not completed a scrub in over 40 days"
+        # ZFS slows down sharply when a pool gets close to full.
+        - alert: ZfsPoolAlmostFull
+          expr: zpool_allocated_bytes{job="nas-node-exporter"} / zpool_size_bytes{job="nas-node-exporter"} > 0.85
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} is {{ $value | humanizePercentage }} full"
+        - alert: DiskSmartUnhealthy
+          expr: smartmon_device_smart_healthy{job="nas-node-exporter"} == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "SMART overall health failed for {{ $labels.disk }} on {{ $labels.instance }}"
+        # sda already had 2 reallocated sectors on 2026-12-07, so alert on growth, not > 0.
+        - alert: DiskSectorsDegrading
+          expr: |
+            delta(smartmon_reallocated_sector_ct_raw_value{job="nas-node-exporter"}[1d]) > 0
+              or smartmon_current_pending_sector_raw_value{job="nas-node-exporter"} > 0
+              or smartmon_offline_uncorrectable_raw_value{job="nas-node-exporter"} > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.disk }} on {{ $labels.instance }} has new reallocated, pending or uncorrectable sectors"
+        # Covers nfs-server, sanoid, smartmon and zpool-textfile runs.
+        - alert: NasSystemdUnitFailed
+          expr: node_systemd_unit_state{job="nas-node-exporter",state="failed"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "systemd unit {{ $labels.name }} failed on {{ $labels.instance }}"
+        - alert: NasNfsServerDown
+          expr: node_systemd_unit_state{job="nas-node-exporter",name="nfs-server.service",state="active"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "nfs-server is not active on {{ $labels.instance }}; the media share is down"
+        - alert: NasTextfileMetricsStale
+          expr: |
+            time() - node_textfile_mtime_seconds{job="nas-node-exporter",file=~".*/(zpool|smartmon)\\.prom"} > 3600
+              or node_textfile_scrape_error{job="nas-node-exporter"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pool/SMART metrics from {{ $labels.instance }} are stale ({{ $labels.file }}); pool alerts are blind"
+
     # Metric loss was silent: node-exporter was never scraped (hostMetrics without
     # linuxHosts), and the Mimir bucket index has been corrupt since 2026-11-03
     # (queries >12h fail) with nothing alerting. Alert on missing scrape jobs and
@@ -193,6 +288,13 @@ spec:
             summary: "No up series for scrape job {{ $labels.job }} in 15m"
         - alert: ScrapeJobMissing
           expr: absent_over_time(up{job="pve-exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="nas-node-exporter"}[15m])
           for: 10m
           labels:
             severity: warning
