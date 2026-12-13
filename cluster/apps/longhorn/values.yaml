@@ -49,6 +49,13 @@ defaultSettings:
   # maintenance window, see PR #938.
   taintToleration: ""
 
+# Backups go to a ZFS dataset on the nas host (main/longhorn-backup, recordsize=1M),
+# exported over NFS on the storage address .2 to the Longhorn workers .44/.45 only,
+# with no_root_squash because Longhorn writes as root. The chart writes this into the
+# `default` BackupTarget. The daily job is in resources/recurring-jobs.yaml.
+defaultBackupStore:
+  backupTarget: nfs://192.168.1.2:/mnt/main/longhorn-backup
+
 longhornManager:
   # Without a request the manager is BestEffort → cgroup cpu.weight 1 (vs ~111 for
   # the burstable slice). The longhorn-critical PriorityClass only affects scheduling,
