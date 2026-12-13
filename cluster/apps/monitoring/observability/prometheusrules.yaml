@@ -139,6 +139,69 @@ spec:
           annotations:
             summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
 
+    # Longhorn volumes have 2 replicas (worker-01 on minipc, worker-02 on nas).
+    # Degraded means one is gone and a second failure loses data; nothing alerted on
+    # it before 2026-12. longhorn_volume_robustness is one-hot over a `state` label
+    # (healthy/degraded/faulted/unknown), not a numeric code. A storage node reboot
+    # degrades every volume with a replica there until the rebuild finishes (up to 3
+    # at once per node), so the degraded alert waits 15m to ride out routine reboots.
+    - name: longhorn
+      rules:
+        - alert: LonghornVolumeDegraded
+          expr: |
+            max by (volume, pvc_namespace, pvc) (longhorn_volume_robustness{state="degraded"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is degraded (one replica left)"
+        - alert: LonghornVolumeFaulted
+          expr: |
+            max by (volume, pvc_namespace, pvc) (longhorn_volume_robustness{state="faulted"}) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is faulted (no healthy replica)"
+        # longhorn_backup_state: 0 New, 1 Pending, 2 InProgress, 3 Completed, 4 Error,
+        # 5 Unknown (longhorn-manager metrics_collector/backup_collector.go). Errored
+        # backups are deleted after failed-backup-ttl (24h), which resolves this.
+        - alert: LonghornBackupFailed
+          expr: |
+            max by (volume, backup) (longhorn_backup_state) == 4
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn backup {{ $labels.backup }} of volume {{ $labels.volume }} failed"
+        # The backup-daily RecurringJob runs at 02:00. Catches a broken backup target
+        # or a job that stopped running, which LonghornBackupFailed can't see. Only
+        # volumes that have had a backup (last_backup_at is 0 until the first one).
+        - alert: LonghornBackupStale
+          expr: |
+            (time() - max by (volume, pvc_namespace, pvc) (longhorn_volume_last_backup_at) > 36 * 3600)
+              and max by (volume, pvc_namespace, pvc) (longhorn_volume_last_backup_at) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has no backup in over 36h"
+
+    # The media/plex-tls renewal order hung in `processing` from 2026-12-10 with
+    # nothing alerting; the Certificate stayed Ready on the old cert. Let's Encrypt
+    # certs renew at 30 days left, so under 14 days means renewal is stuck.
+    # cert-manager's own `namespace` label is the pod's; the Certificate's is
+    # `exported_namespace`.
+    - name: certificates
+      rules:
+        - alert: CertificateExpiringSoon
+          expr: |
+            min by (exported_namespace, name) (certmanager_certificate_expiration_timestamp_seconds) - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}: renewal is stuck"
+
     # Backup CronJobs failed silently for 3 weeks (2026-10-12 → 11-01: mc image 404
     # → ImagePullBackOff; offsite never configured), then the only copies were lost
     # with SeaweedFS. Alert on staleness, and on backup jobs that never succeeded.
