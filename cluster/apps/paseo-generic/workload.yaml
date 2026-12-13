@@ -120,7 +120,7 @@ spec:
             # (comma-separated; paseo-homelab skills/). jeeves-handover files a PoC session
             # as a Jeeves board card via the in-cluster board Service. Generic-only.
             - name: PASEO_SEED_SKILLS
-              value: "jeeves-handover"
+              value: "jeeves-handover,actual-budget"
             # Public (authentik-SSO-fronted) board root for the card link file-card.sh
             # prints; its API calls still go to the in-cluster board Service.
             - name: JEEVES_BOARD_PUBLIC_URL
