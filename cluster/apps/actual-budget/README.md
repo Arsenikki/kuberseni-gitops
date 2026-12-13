@@ -51,14 +51,20 @@ has 0 or more than 1), then:
 1. **Bank sync:** runs Actual's bank sync for every linked account. Synci refreshes
    from the banks every 6h, but Actual only pulls when a sync runs. The log shows
    how many accounts synced and how many transactions were new or matched.
-2. **Trading 212:** reads the account value (`totalValue` of
+2. **Card repayments:** a card repayment arrives twice (a debit in the bank account
+   and a credit in the card account). The job links each such pair as one transfer
+   so it doesn't count as spending: a bank debit whose payee contains a card's
+   keyword (`CARD_REPAYMENTS` in `sync.mjs`) is paired with the single unlinked card
+   credit of the opposite amount within 7 days. Ambiguous cases are logged and left
+   alone. Add new cards to `CARD_REPAYMENTS`.
+3. **Trading 212:** reads the account value (`totalValue` of
    `GET /api/v0/equity/account/summary`: cash + investments, in the account's
    primary currency) and sets the off-budget account **"Trading 212 Stocks ISA"** to it (the key belongs to the Stocks & Shares ISA; an account named "Trading 212" from before 2026-11-30 is renamed on the next run). The
    account is created if missing. Each day gets at most one balance-adjustment
    transaction (payee "Trading 212", `imported_id` `trading212-balance-<date>`); a
    re-run the same day resizes that transaction instead of adding another.
 
-If bank sync fails, the Trading 212 step still runs and the job exits non-zero.
+If bank sync or repayment linking fails, the later steps still run and the job exits non-zero.
 Amounts are never logged unless `DEBUG=1` is set on the container; secrets never.
 `-app/api` prints whole transactions and raw bank data to the console, so the
 job silences all `console` output unless `DEBUG=1` (pod logs go to Loki). Only use
