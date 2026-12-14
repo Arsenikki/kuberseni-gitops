@@ -29,7 +29,9 @@ spec:
           operator: "Exists"
       containers:
         - name: ser2net
-          image: ghcr.io/jippi/docker-ser2net:latest
+          # Upstream only publishes :latest; pinned to the digest that has been running
+          # (2026-12) so a reschedule can't pull a different ser2net onto the Zigbee path.
+          image: ghcr.io/jippi/docker-ser2net:latest@sha256:a1455b7523058ad1a13550bf159d590cf284bb7b8561d6c5d9df3f1d76b90cec
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
