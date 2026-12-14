@@ -18,7 +18,6 @@
 | `modules/router.nix` | The router itself (`homelab.router.*` options) |
 | `hosts/common.nix` | Shared by all hosts: Proxmox image, SSH keys, node-exporter, nix gc |
 | `hosts/gw/` | The real router: NIC layout matching OPNSense, PPPoE, reservations |
-| `hosts/gw-staging/` | Same router on a throwaway VM, with DHCP WAN and an isolated LAN (`vmbr99`) |
 | `tests/router.nix` | VM test: PPPoE/CHAP to a fake ISP, DHCP reservation, NAT, port forward, WAN→LAN blocked, drop logging, Kea exporter, the IoT VLAN (lease, DNS, internet, isolation), mDNS reflected between LAN and IoT (none on the WAN), and Tailscale via headscale (remote device → LAN and IoT, exit node) |
 | `scripts/deploy.sh` | Deploy with a dead-man switch (`task nixos:deploy HOST=gw`) |
 | `scripts/check-reservations.py` | CI check that `hosts/gw/dhcp-reservations.json` (the LAN's reservations) matches OpenTofu. IoT reservations live in `hosts/gw/default.nix` (`iot.reservations`) and aren't checked against OpenTofu |
@@ -62,14 +61,11 @@ The stack is IPv4 only for now.
 
 ## CI
 
-`.github/workflows/nixos.yaml` runs `nix flake check` on every PR. It builds both hosts and runs the router VM test on a KVM runner, and it checks the reservations against OpenTofu. To get the first-install images (`.vma.zst`), run the workflow manually with *images*.
+`.github/workflows/nixos.yaml` runs `nix flake check` on every PR. It builds gw and runs the router VM test on a KVM runner, and it checks the reservations against OpenTofu. To get the first-install images (`.vma.zst`), run the workflow manually with *images*.
 
 ## Deploying
 
-Run `task nixos:deploy HOST=gw` (or `scripts/deploy.sh gw <rev>`). It needs SSH and `gh`.
-
-- **`gw`:** only commits from a PR **merged by the owner** (Arsenikki). Jeeves can auto-merge low-risk PRs and `main` requires no reviews, so being on `main` isn't enough.
-- **`gw-staging`:** any pushed commit.
+Run `task nixos:deploy HOST=gw` (or `scripts/deploy.sh gw <rev>`). It needs SSH and `gh`. It only deploys commits from a PR **merged by the owner** (Arsenikki). Jeeves can auto-merge low-risk PRs and `main` requires no reviews, so being on `main` isn't enough.
 
 Steps:
 
@@ -79,7 +75,7 @@ Steps:
 4. Confirm that SSH and internet access still work.
 5. If they do, disarm the timer and run `switch`. If they don't, the timer reboots the host into the previous generation.
 
-Tried on `gw-staging` on 2026-11-15: a deploy takes about 2 minutes, and the timer's reboot brought the host back cleanly.
+A test deploy on 2026-11-15 took about 2 minutes, and the timer's reboot brought the host back cleanly.
 
 The Proxmox console (`qm terminal`) and VM snapshots are the last-resort way back in.
 
@@ -165,16 +161,9 @@ Work down the list, stopping at the first step that brings the internet back. Sa
 
 Before switching, check that the 1Password item `isp-pppoe` exists, that you know the Draytek's admin login, and that you have a phone hotspot, a laptop with Ethernet and, ideally, a monitor and keyboard near the router box.
 
-### Staging
+### Restoring a VM from an image
 
-Staging has run on `nas` since 2026-11-15:
-
-- **VM 990 `gw-staging`** gets its WAN address, 192.168.1.108, from OPNSense by DHCP.
-- **Container 991 `gw-staging-client`** is on `vmbr99`.
-
-`vmbr99` was created at runtime (`ip link add vmbr99 type bridge`), so it is gone after a `nas` reboot. Recreate it before starting 990 or 991.
-
-To restore a VM from an image: `qmrestore <file>.vma.zst <vmid> --storage local-lvm`, then `qm set <vmid> --delete ide2` (the image adds an unused cloud-init drive).
+`qmrestore <file>.vma.zst <vmid> --storage local-lvm`, then `qm set <vmid> --delete ide2` (the image adds an unused cloud-init drive).
 
 ### After the switchover
 
