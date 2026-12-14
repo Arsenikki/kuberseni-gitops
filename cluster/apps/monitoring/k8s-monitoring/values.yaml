@@ -128,6 +128,22 @@ collectors:
           enabled = true
         }
       }
+      // router (192.168.1.10) and minipc (.11) Proxmox hosts: Debian node-exporter on the
+      // host LAN IP, with the smartmon textfile timer (infra/proxmox/README.md). Gives
+      // SMART, systemd and root filesystem for the hosts that run gw, cp-01/02 and
+      // worker-01; pve-exporter only covers PVE-level state. Alerts: group "pve-hosts".
+      prometheus.scrape "pve_host_node" {
+        targets = [
+          {"__address__" = "192.168.1.10:9100", "instance" = "router"},
+          {"__address__" = "192.168.1.11:9100", "instance" = "minipc"},
+        ]
+        job_name        = "pve-host-node-exporter"
+        scrape_interval = "60s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
     # Clustering is required by the cluster-metrics feature (target sharding/dedup).
     alloy:
       clustering:
