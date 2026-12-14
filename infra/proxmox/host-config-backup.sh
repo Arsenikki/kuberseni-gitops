@@ -63,7 +63,9 @@ for target in nas:local router:192.168.1.10 minipc:192.168.1.11; do
   fi
 done
 
-find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} +
+# Only the dated run folders; etcd/ (manual snapshots) is kept.
+find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -name "20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]" \
+  -mtime +"$KEEP_DAYS" -exec rm -rf {} +
 
 # Keep the previous success timestamp for a host whose backup failed this run.
 if [ -f "$TEXTFILE" ]; then

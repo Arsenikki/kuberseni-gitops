@@ -51,3 +51,12 @@ to the node-exporter textfile directory for alerting.
 
 Restore: `tar -xzf <host>.tar.gz -C /tmp/restore` and copy back what's needed. `/etc/pve`
 is only restorable onto a fresh single node or with the cluster stopped (pmxcfs).
+
+### etcd snapshot (manual)
+
+`/mnt/main/host-backup/etcd/` holds manual etcd snapshots (mode 600, never pruned by the
+script). The first, `etcd-20261214T0213Z.snapshot` (155 MiB, revision 102755211), was
+taken before the Dec 19 to Jan 5 absence with `talosctl -n 192.168.1.41 etcd snapshot`.
+Restore is the Talos disaster-recovery flow (`talosctl bootstrap --recover-from=...`).
+There is no scheduled etcd snapshot yet: it needs a Talos client certificate with the
+`os:etcd:backup` role somewhere, and nas holds no cluster secret on purpose.
