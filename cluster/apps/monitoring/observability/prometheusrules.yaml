@@ -421,6 +421,44 @@ spec:
           annotations:
             summary: "Pool/SMART metrics from {{ $labels.instance }} are stale ({{ $labels.file }}); pool alerts are blind"
 
+    # router and minipc Proxmox hosts (job pve-host-node-exporter, added 2026-12-14).
+    # nas has its own group above. Root filesystem space is covered by
+    # NodeFilesystemAlmostFull; host RAM and node-down by pve-exporter rules.
+    - name: pve-hosts
+      rules:
+        - alert: PveHostDiskSmartUnhealthy
+          expr: smartmon_device_smart_healthy{job="pve-host-node-exporter"} == 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "SMART reports {{ $labels.disk }} on {{ $labels.instance }} as failing"
+        - alert: PveHostSystemdUnitFailed
+          expr: node_systemd_unit_state{job="pve-host-node-exporter",state="failed"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "systemd unit {{ $labels.name }} failed on {{ $labels.instance }}"
+        - alert: PveHostSmartMetricsStale
+          expr: |
+            time() - node_textfile_mtime_seconds{job="pve-host-node-exporter",file=~".*/smartmon\\.prom"} > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SMART metrics on {{ $labels.instance }} are over an hour old (smartmon timer not running)"
+        # nas backs up /etc/pve and every host's own config daily at 03:30
+        # (infra/proxmox/host-config-backup.sh), writing these textfile metrics.
+        - alert: HostConfigBackupStale
+          expr: |
+            time() - host_config_backup_last_success_timestamp_seconds{job="nas-node-exporter"} > 26 * 3600
+              or host_config_backup_failures{job="nas-node-exporter"} > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox host config backup on nas is failing or stale ({{ $labels.host }})"
+
     # Metric loss was silent: node-exporter was never scraped (hostMetrics without
     # linuxHosts), and the Mimir bucket index has been corrupt since 2026-11-03
     # (queries >12h fail) with nothing alerting. Alert on missing scrape jobs and
@@ -459,6 +497,13 @@ spec:
             summary: "No up series for scrape job {{ $labels.job }} in 15m"
         - alert: ScrapeJobMissing
           expr: absent_over_time(up{job="nas-node-exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="pve-host-node-exporter"}[15m])
           for: 10m
           labels:
             severity: warning
