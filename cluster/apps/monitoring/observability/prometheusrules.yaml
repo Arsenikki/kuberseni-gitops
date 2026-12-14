@@ -139,6 +139,39 @@ spec:
           annotations:
             summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
 
+        # A Deployment/StatefulSet has had fewer available replicas than desired for
+        # 30m: a single-replica app (HA, mosquitto, zigbee2mqtt, authentik) is down,
+        # not just restarting. Nothing caught this class before 2026-12.
+        - alert: KubeDeploymentReplicasUnavailable
+          expr: |
+            kube_deployment_status_replicas_available < kube_deployment_spec_replicas
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had unavailable replicas for 30m"
+        - alert: KubeStatefulSetReplicasUnavailable
+          expr: |
+            kube_statefulset_status_replicas_ready < kube_statefulset_replicas
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "StatefulSet {{ $labels.namespace }}/{{ $labels.statefulset }} has had unready replicas for 30m"
+        # The latest scheduled run of a CronJob has not succeeded 3h later (works for
+        # any schedule: last_schedule_time is newer than last_successful_time). The
+        # *backup* CronJobs have their own rules in the backups group.
+        - alert: CronJobLatestRunFailed
+          expr: |
+            (kube_cronjob_status_last_schedule_time{cronjob!~".*backup.*"}
+              - kube_cronjob_status_last_successful_time) > 3 * 3600
+              unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CronJob {{ $labels.namespace }}/{{ $labels.cronjob }}: the latest scheduled run has not succeeded"
+
     # Longhorn volumes have 2 replicas (worker-01 on minipc, worker-02 on nas).
     # Degraded means one is gone and a second failure loses data; nothing alerted on
     # it before 2026-12. longhorn_volume_robustness is one-hot over a `state` label
@@ -186,6 +219,27 @@ spec:
           annotations:
             summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has no backup in over 36h"
 
+        # worker-02's 130G Longhorn disk crosses the 25% storage-minimal-available line
+        # most weeks (until the Sunday trim/cleanup) and was unschedulable for ~98h on
+        # 2026-12-09..13 without anyone knowing. While unschedulable, no replica can be
+        # rebuilt there, so a degraded volume stays on one copy.
+        - alert: LonghornDiskUnschedulable
+          expr: |
+            min by (node, disk) (longhorn_disk_status{condition="schedulable"}) == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} is unschedulable (less than 25% free): replicas can't be placed or rebuilt there"
+        - alert: LonghornNodeStorageAlmostFull
+          expr: |
+            max by (node) (longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes) > 0.85
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn storage on {{ $labels.node }} is {{ $value | humanizePercentage }} full"
+
     # The media/plex-tls renewal order hung in `processing` from 2026-12-10 with
     # nothing alerting; the Certificate stayed Ready on the old cert. Let's Encrypt
     # certs renew at 30 days left, so under 14 days means renewal is stuck.
@@ -201,6 +255,53 @@ spec:
             severity: warning
           annotations:
             summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}: renewal is stuck"
+
+        - alert: CertificateNotReady
+          expr: |
+            max by (exported_namespace, name) (certmanager_certificate_ready_status{condition="False"}) == 1
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 2h"
+
+    # A merge here is a deploy. An app that syncs but never becomes Healthy, or drifts
+    # OutOfSync (selfHeal failing), was only visible in the ArgoCD UI. This also covers
+    # ExternalSecret failures, which aren't scraped themselves: alertmanager-deadman
+    # failing made the alertmanager app Degraded for weeks.
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppUnhealthy
+          expr: |
+            max by (name, health_status) (argocd_app_info{health_status!~"Healthy|Progressing"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.health_status }}"
+        - alert: ArgoCDAppOutOfSync
+          expr: |
+            max by (name) (argocd_app_info{sync_status="OutOfSync"}) == 1
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} has been OutOfSync for 2h"
+
+    # Proxmox host RAM (pve-exporter; node-exporter only runs on nas). minipc was
+    # overcommitted (34G committed on 31G, swap in use) before its 2026-11-02 hang
+    # that took out cp-02 and worker-01; it peaked at 96.6% in 2026-12. Node down and
+    # storage full are in pve-exporter/prometheusrule.yaml.
+    - name: proxmox-hosts
+      rules:
+        - alert: ProxmoxNodeMemoryHigh
+          expr: |
+            pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"} > 0.95
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox host {{ $labels.id }} memory is {{ $value | humanizePercentage }} used"
 
     # Backup CronJobs failed silently for 3 weeks (2026-10-12 → 11-01: mc image 404
     # → ImagePullBackOff; offsite never configured), then the only copies were lost
