@@ -7,6 +7,7 @@ resources:
   - namespace.yaml
   - externalsecrets.yaml
   - middleware.yaml
+  - backup.yaml
 
 # Authentik blueprints are maintained as clean, per-app YAML files under
 # blueprints/ and assembled into the `authentik-blueprints` ConfigMap here.
