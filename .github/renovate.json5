@@ -103,7 +103,16 @@
     {
       "description": ["Wait 3 days before applying minor/patch updates"],
       "matchUpdateTypes": ["minor", "patch"],
-      "minimumReleaseAge": "3 days"
+      "minimumReleaseAge": "3 days",
+      // ghcr.io publishes no release timestamps. With the default "timestamp-required"
+      // the 3-day check above stays pending forever for every ghcr image and no PR is
+      // ever opened: by 2026-12-15 home-assistant (2026.10.4, stuck behind a critical
+      // orjson fix in 2026.12.2), bazarr, lidarr, prowlarr, qbittorrent, radarr, tautulli
+      // and the media patch group all sat in the dashboard's "Pending Status Checks".
+      // timestamp-optional keeps the 3-day wait where a timestamp exists (Docker Hub,
+      // Helm, npm) and lets the rest through. The per-rule copies below (ARC, Jeeves,
+      // own apps, orcaslicer) predate this and stay for clarity.
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     // group media stack patches to keep the PR count down
     {
