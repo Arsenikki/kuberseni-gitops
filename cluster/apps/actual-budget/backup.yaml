@@ -64,7 +64,7 @@ spec:
               emptyDir: {}
           initContainers:
             - name: backup-data
-              image: python:3.14-alpine
+              image: python:3.15-alpine
               command: ["python3", "-c"]
               args:
                 - |
