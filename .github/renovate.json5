@@ -8,6 +8,12 @@
     ":semanticCommits"
   ],
   "dependencyDashboardTitle": "Renovate Dashboard 🤖",
+  // lscr.io is linuxserver's front for ghcr.io/linuxserver and rate-limits Renovate's tag
+  // lookups (HTTP 429). A 429 is an "external host error" that aborts the WHOLE run, so
+  // one busy registry stopped every update: 4 of the hourly runs on 2026-12-15 aborted
+  // on lscr.io/linuxserver/orcaslicer. Look the same images up on ghcr.io instead; the
+  // manifests keep their lscr.io image names.
+  "registryAliases": { "lscr.io": "ghcr.io" },
   "suppressNotifications": ["prEditedNotification", "prIgnoreNotification"],
   "schedule": ["at any time"],
   // 0 = no limit — open a PR for every pending update at once
@@ -240,7 +246,7 @@
     {
       "description": ["linuxserver vX.Y.Z-lsNN tags (orcaslicer)"],
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["lscr.io/linuxserver/orcaslicer"],
+      "matchPackageNames": ["lscr.io/linuxserver/orcaslicer", "ghcr.io/linuxserver/orcaslicer"],
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
