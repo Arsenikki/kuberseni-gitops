@@ -21,7 +21,7 @@ spec:
       priorityClassName: kuberseni-low
       containers:
         - name: bot
-          image: ghcr.io/arsenikki/captain-core:v0.12.0
+          image: ghcr.io/arsenikki/captain-core:v0.12.1
           imagePullPolicy: IfNotPresent
           command: [".venv/bin/python", "bot.py"]
           env:
