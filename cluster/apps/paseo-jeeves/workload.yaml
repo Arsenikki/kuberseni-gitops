@@ -75,7 +75,7 @@ spec:
         # daemon container. Keeps the shared image free of jeeves-specific code. Also
         # installs the `gh` shim (jeeves-gh-shim) so gh uses App tokens, not a PAT.
         - name: inject-jeeves-bin
-          image: ghcr.io/arsenikki/jeeves:v1.56.0
+          image: ghcr.io/arsenikki/jeeves:v1.80.0
           imagePullPolicy: IfNotPresent
           command: ["sh", "-c", "cp /usr/local/bin/jeeves /opt/bin/jeeves && cp /gh-shim/gh /opt/bin/gh && chmod 0755 /opt/bin/jeeves /opt/bin/gh"]
           volumeMounts:
@@ -222,7 +222,7 @@ spec:
         # Token broker (#68): holds the GitHub App private key and mints short-lived
         # installation tokens on a unix socket, so the durable key lives ONLY here.
         - name: token-broker
-          image: ghcr.io/arsenikki/jeeves:v1.56.0
+          image: ghcr.io/arsenikki/jeeves:v1.80.0
           imagePullPolicy: IfNotPresent
           command: ["jeeves", "token-broker"]
           envFrom:
@@ -249,7 +249,7 @@ spec:
         # nothing worth stealing — no key mount, and no jeeves-gh-app envFrom (that
         # secret carries private-key.pem too).
         - name: repo-sync
-          image: ghcr.io/arsenikki/jeeves:v1.56.0
+          image: ghcr.io/arsenikki/jeeves:v1.80.0
           imagePullPolicy: IfNotPresent
           command: ["jeeves", "repo-sync"]
           env:
