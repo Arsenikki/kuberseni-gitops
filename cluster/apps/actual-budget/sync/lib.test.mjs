@@ -55,44 +55,51 @@ test("planBalanceAdjustment: re-runs on the same day never add a second transact
   assert.deepEqual(planBalanceAdjustment({ current: 1500, target: 1000, existing }), { action: "delete", id: "t1" });
 });
 
-test("findCardRepayments: pairs a bank debit with the single matching card credit", () => {
+test("findCardRepayments: pairs card payments with the closest opposite bank debit", () => {
   const accounts = [
-    { id: "bank", name: "Barclays", offbudget: false },
-    { id: "card", name: "Barclaycard Avios", offbudget: false },
-    { id: "amex", name: "Amex", offbudget: false },
+    { id: "bank", name: "Current" },
+    { id: "visa", name: "Card A" },
+    { id: "amex", name: "Card B" },
   ];
   const txByAccount = {
     bank: [
-      { id: "b1", date: "2026-12-07", amount: -5000, imported_payee: "Barclaycard" },
-      { id: "b2", date: "2026-12-08", amount: -1200, imported_payee: "WAITROSE" },
-      { id: "b3", date: "2026-12-09", amount: -3000, imported_payee: "BARCLAYCARD", transfer_id: "x" },
-      { id: "b4", date: "2026-12-10", amount: -7000, imported_payee: "AMERICAN EXPRESS" },
+      { id: "b1", date: "2026-03-07", amount: -5000, imported_payee: "ANY REFERENCE" },
+      { id: "b2", date: "2026-03-08", amount: -1200, imported_payee: "GROCER" },
+      { id: "b30", date: "2026-04-30", amount: -10000, imported_payee: "REF 1" },
+      { id: "b05", date: "2026-05-05", amount: -10000, imported_payee: "REF 2" },
+      { id: "x1", date: "2026-06-25", amount: -7777, imported_payee: "REF 3" },
+      { id: "x2", date: "2026-07-02", amount: -7777, imported_payee: "REF 3" },
     ],
-    card: [
-      { id: "c1", date: "2026-12-08", amount: 5000 },
-      { id: "c2", date: "2026-12-30", amount: 5000 },
+    visa: [
+      { id: "c1", date: "2026-03-08", amount: 5000, imported_payee: "Payment, Thank You" },
+      { id: "c04", date: "2026-05-04", amount: 10000, imported_payee: "Payment by Direct Debit" },
+      { id: "c30", date: "2026-04-30", amount: 10000, imported_payee: "Payment, Thank You" },
+      { id: "r1", date: "2026-03-09", amount: 1200, imported_payee: "Refund GROCER" },
     ],
     amex: [
-      { id: "a1", date: "2026-12-11", amount: 7000 },
-      { id: "a2", date: "2026-12-12", amount: 7000 },
+      { id: "a25", date: "2026-06-25", amount: 7777, imported_payee: "Payment Received - Thank You" },
+      { id: "a99", date: "2026-08-25", amount: 4242, imported_payee: "Payment Received - Thank You" },
     ],
   };
-  const { pairs, skipped } = findCardRepayments({
-    accounts,
-    txByAccount,
-    payeeNames: {},
-    cards: { "Barclaycard Avios": ["BARCLAYCARD"], Amex: ["AMERICAN EXPRESS"] },
-  });
-  assert.deepEqual(pairs.map((p) => [p.bank.id, p.card.id]), [["b1", "c1"]]);
-  assert.deepEqual(skipped, [{ date: "2026-12-10", bankAccount: "Barclays", cardAccount: "Amex", candidates: 2 }]);
+  const { pairs, skipped } = findCardRepayments({ accounts, txByAccount, payeeNames: {}, cards: ["Card A", "Card B"] });
+  assert.deepEqual(
+    pairs.map((p) => [p.bank.id, p.card.id]).sort(),
+    [["b05", "c04"], ["b1", "c1"], ["b30", "c30"], ["x1", "a25"]],
+  );
+  // the refund isn't a payment; the unmatched Amex payment is reported
+  assert.deepEqual(skipped, [{ date: "2026-08-25", cardAccount: "Card B", candidates: 0 }]);
 });
 
-test("findCardRepayments: missing card account is ignored", () => {
+test("findCardRepayments: ties are reported, not guessed", () => {
   const { pairs, skipped } = findCardRepayments({
-    accounts: [{ id: "bank", name: "Barclays" }],
-    txByAccount: { bank: [{ id: "b1", date: "2026-12-07", amount: -5000, imported_payee: "BARCLAYCARD" }] },
+    accounts: [{ id: "b", name: "Current" }, { id: "s", name: "Saver" }, { id: "c", name: "Card A" }],
+    txByAccount: {
+      b: [{ id: "b1", date: "2026-03-07", amount: -5000 }],
+      s: [{ id: "s1", date: "2026-03-07", amount: -5000 }],
+      c: [{ id: "c1", date: "2026-03-07", amount: 5000, imported_payee: "Payment, Thank You" }],
+    },
     payeeNames: {},
-    cards: { "Barclaycard Avios": ["BARCLAYCARD"] },
+    cards: ["Card A"],
   });
-  assert.deepEqual([pairs, skipped], [[], []]);
+  assert.deepEqual([pairs, skipped], [[], [{ date: "2026-03-07", cardAccount: "Card A", candidates: 2 }]]);
 });
