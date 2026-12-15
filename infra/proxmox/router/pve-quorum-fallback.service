@@ -1,0 +1,13 @@
+[Unit]
+Description=Start gw without quorum if the other PVE nodes stay down
+After=corosync.service pve-cluster.service
+Wants=corosync.service
+Before=pve-guests.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pve-quorum-fallback
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

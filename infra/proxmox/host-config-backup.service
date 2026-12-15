@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Proxmox host configuration to pool main
+After=zfs-mount.service network-online.target pve-cluster.service
+Wants=network-online.target
+RequiresMountsFor=/mnt/main
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/host-config-backup

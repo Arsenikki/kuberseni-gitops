@@ -1,0 +1,14 @@
+#!/bin/sh
+# Boot-time quorum fallback for router (kuberseni-gitops infra/proxmox/router).
+# gw (VM 101) runs here and is the only remote-access path. pve-guests waits about
+# 60s for quorum and then gives up, so after a power cut where minipc and nas stay
+# down, gw would never start. Wait up to 45s for the cluster, then drop expected
+# votes to 1. They return to 3 as soon as the other nodes rejoin.
+i=0
+while [ "$i" -lt 45 ]; do
+  pvecm status 2>/dev/null | grep -q "^Quorate:.*Yes" && exit 0
+  sleep 1
+  i=$((i + 1))
+done
+logger -t pve-quorum-fallback "no quorum after 45s; setting expected votes to 1 so gw (VM 101) can start"
+pvecm expected 1
