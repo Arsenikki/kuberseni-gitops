@@ -74,14 +74,6 @@ spec:
         valueFiles:
           - $values/cluster/apps/arc/runners/values.yaml
           - $values/cluster/apps/arc/runners/repos/coachi.yaml
-    - repoURL: ghcr.io/actions/actions-runner-controller-charts
-      chart: gha-runner-scale-set
-      targetRevision: 0.15.1
-      helm:
-        releaseName: arc-captain-core
-        valueFiles:
-          - $values/cluster/apps/arc/runners/values.yaml
-          - $values/cluster/apps/arc/runners/repos/captain-core.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: arc-runners
