@@ -139,6 +139,170 @@ spec:
           annotations:
             summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
 
+        # A Deployment/StatefulSet has had fewer available replicas than desired for
+        # 30m: a single-replica app (HA, mosquitto, zigbee2mqtt, authentik) is down,
+        # not just restarting. Nothing caught this class before 2026-12.
+        - alert: KubeDeploymentReplicasUnavailable
+          expr: |
+            kube_deployment_status_replicas_available < kube_deployment_spec_replicas
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had unavailable replicas for 30m"
+        - alert: KubeStatefulSetReplicasUnavailable
+          expr: |
+            kube_statefulset_status_replicas_ready < kube_statefulset_replicas
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "StatefulSet {{ $labels.namespace }}/{{ $labels.statefulset }} has had unready replicas for 30m"
+        # The latest scheduled run of a CronJob has not succeeded 3h later (works for
+        # any schedule: last_schedule_time is newer than last_successful_time). The
+        # *backup* CronJobs have their own rules in the backups group.
+        - alert: CronJobLatestRunFailed
+          expr: |
+            (kube_cronjob_status_last_schedule_time{cronjob!~".*backup.*"}
+              - kube_cronjob_status_last_successful_time) > 3 * 3600
+              unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CronJob {{ $labels.namespace }}/{{ $labels.cronjob }}: the latest scheduled run has not succeeded"
+
+    # Longhorn volumes have 2 replicas (worker-01 on minipc, worker-02 on nas).
+    # Degraded means one is gone and a second failure loses data; nothing alerted on
+    # it before 2026-12. longhorn_volume_robustness is one-hot over a `state` label
+    # (healthy/degraded/faulted/unknown), not a numeric code. A storage node reboot
+    # degrades every volume with a replica there until the rebuild finishes (up to 3
+    # at once per node), so the degraded alert waits 15m to ride out routine reboots.
+    - name: longhorn
+      rules:
+        - alert: LonghornVolumeDegraded
+          expr: |
+            max by (volume, pvc_namespace, pvc) (longhorn_volume_robustness{state="degraded"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is degraded (one replica left)"
+        - alert: LonghornVolumeFaulted
+          expr: |
+            max by (volume, pvc_namespace, pvc) (longhorn_volume_robustness{state="faulted"}) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is faulted (no healthy replica)"
+        # longhorn_backup_state: 0 New, 1 Pending, 2 InProgress, 3 Completed, 4 Error,
+        # 5 Unknown (longhorn-manager metrics_collector/backup_collector.go). Errored
+        # backups are deleted after failed-backup-ttl (24h), which resolves this.
+        - alert: LonghornBackupFailed
+          expr: |
+            max by (volume, backup) (longhorn_backup_state) == 4
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn backup {{ $labels.backup }} of volume {{ $labels.volume }} failed"
+        # The backup-daily RecurringJob runs at 02:00. Catches a broken backup target
+        # or a job that stopped running, which LonghornBackupFailed can't see. Only
+        # volumes that have had a backup (last_backup_at is 0 until the first one).
+        - alert: LonghornBackupStale
+          expr: |
+            (time() - max by (volume, pvc_namespace, pvc) (longhorn_volume_last_backup_at) > 36 * 3600)
+              and max by (volume, pvc_namespace, pvc) (longhorn_volume_last_backup_at) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has no backup in over 36h"
+
+        # worker-02's 130G Longhorn disk crosses the 25% storage-minimal-available line
+        # most weeks (until the Sunday trim/cleanup) and was unschedulable for ~98h on
+        # 2026-12-09..13 without anyone knowing. While unschedulable, no replica can be
+        # rebuilt there, so a degraded volume stays on one copy.
+        - alert: LonghornDiskUnschedulable
+          expr: |
+            min by (node, disk) (longhorn_disk_status{condition="schedulable"}) == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} is unschedulable (less than 25% free): replicas can't be placed or rebuilt there"
+        - alert: LonghornNodeStorageAlmostFull
+          expr: |
+            max by (node) (longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes) > 0.85
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn storage on {{ $labels.node }} is {{ $value | humanizePercentage }} full"
+
+    # The media/plex-tls renewal order hung in `processing` from 2026-12-10 with
+    # nothing alerting; the Certificate stayed Ready on the old cert. Let's Encrypt
+    # certs renew at 30 days left, so under 14 days means renewal is stuck.
+    # cert-manager's own `namespace` label is the pod's; the Certificate's is
+    # `exported_namespace`.
+    - name: certificates
+      rules:
+        - alert: CertificateExpiringSoon
+          expr: |
+            min by (exported_namespace, name) (certmanager_certificate_expiration_timestamp_seconds) - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}: renewal is stuck"
+
+        - alert: CertificateNotReady
+          expr: |
+            max by (exported_namespace, name) (certmanager_certificate_ready_status{condition="False"}) == 1
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 2h"
+
+    # A merge here is a deploy. An app that syncs but never becomes Healthy, or drifts
+    # OutOfSync (selfHeal failing), was only visible in the ArgoCD UI. This also covers
+    # ExternalSecret failures, which aren't scraped themselves: alertmanager-deadman
+    # failing made the alertmanager app Degraded for weeks.
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppUnhealthy
+          expr: |
+            max by (name, health_status) (argocd_app_info{health_status!~"Healthy|Progressing"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.health_status }}"
+        - alert: ArgoCDAppOutOfSync
+          expr: |
+            max by (name) (argocd_app_info{sync_status="OutOfSync"}) == 1
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} has been OutOfSync for 2h"
+
+    # Proxmox host RAM (pve-exporter; node-exporter only runs on nas). minipc was
+    # overcommitted (34G committed on 31G, swap in use) before its 2026-11-02 hang
+    # that took out cp-02 and worker-01; it peaked at 96.6% in 2026-12. Node down and
+    # storage full are in pve-exporter/prometheusrule.yaml.
+    - name: proxmox-hosts
+      rules:
+        - alert: ProxmoxNodeMemoryHigh
+          expr: |
+            pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"} > 0.95
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox host {{ $labels.id }} memory is {{ $value | humanizePercentage }} used"
+
     # Backup CronJobs failed silently for 3 weeks (2026-10-12 → 11-01: mc image 404
     # → ImagePullBackOff; offsite never configured), then the only copies were lost
     # with SeaweedFS. Alert on staleness, and on backup jobs that never succeeded.
@@ -161,6 +325,139 @@ spec:
             severity: warning
           annotations:
             summary: "Backup CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has never succeeded"
+
+    # nas Proxmox host: imports pool "main" (2-disk mirror) and serves the media NFS share.
+    # Scraped by alloy-metrics (job nas-node-exporter). zpool_* come from the textfile
+    # script infra/nas/zpool-textfile.py, smartmon_* from the Debian smartmon timer.
+    # The host's own mail (ZED) goes nowhere, so these are the only pool/disk alerts.
+    - name: nas
+      rules:
+        - alert: ZfsPoolNotOnline
+          expr: |
+            up{job="nas-node-exporter"} == 1
+              unless on (instance) (node_zfs_zpool_state{job="nas-node-exporter",zpool="main",state="online"} == 1)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool main on {{ $labels.instance }} is not ONLINE (degraded, faulted or not imported)"
+        - alert: ZfsPoolDataErrors
+          expr: zpool_data_errors{job="nas-node-exporter"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} reports data errors (zpool status -v)"
+        # Counters stay up until `zpool clear`, so this keeps firing until someone looks.
+        - alert: ZfsDeviceErrors
+          expr: sum by (instance, pool, vdev) (zpool_vdev_errors{job="nas-node-exporter"}) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS {{ $labels.pool }}/{{ $labels.vdev }} has {{ $value }} read/write/checksum errors"
+        - alert: ZfsScrubFoundErrors
+          expr: zpool_scrub_last_errors{job="nas-node-exporter"} > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Last scrub of ZFS pool {{ $labels.pool }} found {{ $value }} errors"
+        # zfsutils scrubs on the second Sunday of each month; a scrub of main took 9 days.
+        - alert: ZfsScrubOverdue
+          expr: |
+            time() - zpool_scrub_last_completed_timestamp_seconds{job="nas-node-exporter"} > 40 * 86400
+              and on (instance, pool) zpool_scrub_in_progress == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} has not completed a scrub in over 40 days"
+        # ZFS slows down sharply when a pool gets close to full.
+        - alert: ZfsPoolAlmostFull
+          expr: zpool_allocated_bytes{job="nas-node-exporter"} / zpool_size_bytes{job="nas-node-exporter"} > 0.85
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ZFS pool {{ $labels.pool }} is {{ $value | humanizePercentage }} full"
+        - alert: DiskSmartUnhealthy
+          expr: smartmon_device_smart_healthy{job="nas-node-exporter"} == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "SMART overall health failed for {{ $labels.disk }} on {{ $labels.instance }}"
+        # sda already had 2 reallocated sectors on 2026-12-07, so alert on growth, not > 0.
+        - alert: DiskSectorsDegrading
+          expr: |
+            delta(smartmon_reallocated_sector_ct_raw_value{job="nas-node-exporter"}[1d]) > 0
+              or smartmon_current_pending_sector_raw_value{job="nas-node-exporter"} > 0
+              or smartmon_offline_uncorrectable_raw_value{job="nas-node-exporter"} > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.disk }} on {{ $labels.instance }} has new reallocated, pending or uncorrectable sectors"
+        # Covers nfs-server, sanoid, smartmon and zpool-textfile runs.
+        - alert: NasSystemdUnitFailed
+          expr: node_systemd_unit_state{job="nas-node-exporter",state="failed"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "systemd unit {{ $labels.name }} failed on {{ $labels.instance }}"
+        - alert: NasNfsServerDown
+          expr: node_systemd_unit_state{job="nas-node-exporter",name="nfs-server.service",state="active"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "nfs-server is not active on {{ $labels.instance }}; the media share is down"
+        - alert: NasTextfileMetricsStale
+          expr: |
+            time() - node_textfile_mtime_seconds{job="nas-node-exporter",file=~".*/(zpool|smartmon)\\.prom"} > 3600
+              or node_textfile_scrape_error{job="nas-node-exporter"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pool/SMART metrics from {{ $labels.instance }} are stale ({{ $labels.file }}); pool alerts are blind"
+
+    # router and minipc Proxmox hosts (job pve-host-node-exporter, added 2026-12-14).
+    # nas has its own group above. Root filesystem space is covered by
+    # NodeFilesystemAlmostFull; host RAM and node-down by pve-exporter rules.
+    - name: pve-hosts
+      rules:
+        - alert: PveHostDiskSmartUnhealthy
+          expr: smartmon_device_smart_healthy{job="pve-host-node-exporter"} == 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "SMART reports {{ $labels.disk }} on {{ $labels.instance }} as failing"
+        - alert: PveHostSystemdUnitFailed
+          expr: node_systemd_unit_state{job="pve-host-node-exporter",state="failed"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "systemd unit {{ $labels.name }} failed on {{ $labels.instance }}"
+        - alert: PveHostSmartMetricsStale
+          expr: |
+            time() - node_textfile_mtime_seconds{job="pve-host-node-exporter",file=~".*/smartmon\\.prom"} > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SMART metrics on {{ $labels.instance }} are over an hour old (smartmon timer not running)"
+        # nas backs up /etc/pve and every host's own config daily at 03:30
+        # (infra/proxmox/host-config-backup.sh), writing these textfile metrics.
+        - alert: HostConfigBackupStale
+          expr: |
+            time() - host_config_backup_last_success_timestamp_seconds{job="nas-node-exporter"} > 26 * 3600
+              or host_config_backup_failures{job="nas-node-exporter"} > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox host config backup on nas is failing or stale ({{ $labels.host }})"
 
     # Metric loss was silent: node-exporter was never scraped (hostMetrics without
     # linuxHosts), and the Mimir bucket index has been corrupt since 2026-11-03
@@ -193,6 +490,20 @@ spec:
             summary: "No up series for scrape job {{ $labels.job }} in 15m"
         - alert: ScrapeJobMissing
           expr: absent_over_time(up{job="pve-exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="nas-node-exporter"}[15m])
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No up series for scrape job {{ $labels.job }} in 15m"
+        - alert: ScrapeJobMissing
+          expr: absent_over_time(up{job="pve-host-node-exporter"}[15m])
           for: 10m
           labels:
             severity: warning

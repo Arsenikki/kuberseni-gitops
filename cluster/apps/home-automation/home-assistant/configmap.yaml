@@ -17,6 +17,14 @@ data:
     # Loads default set of integrations. Do not remove.
     default_config:
 
+    # The Snapmaker U1 cavity sensor flips between neighbouring whole degrees about
+    # once a second (~150k states a day), which grew the recorder DB by ~50 MB a day
+    # and filled the config PVC. Its live value still works; only history is dropped.
+    recorder:
+      exclude:
+        entities:
+          - sensor.snapmaker_u1_cavity
+
     # Themes (themes/*.yaml → ConfigMap home-assistant-themes), reloaded live by
     # the packages-reload sidecar.
     frontend:
