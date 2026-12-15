@@ -47,3 +47,22 @@ spec:
     - default
   concurrency: 1
   retain: 0
+---
+# Off-node copy of every volume. Before this (2026-12-13) there were no backups at all:
+# each volume existed only as its 2 replicas on worker-01 (minipc) and worker-02 (nas),
+# so losing both, or a bad write replicated to both, lost the data. Backups land on
+# the nas ZFS pool (see defaultBackupStore in ../values.yaml). The first run is a full
+# copy (a few tens of GB); later runs are incremental. 02:00 stays clear of the Sunday
+# 03:00 node fstrim and the 04:00/04:30 jobs above. Keeps 7 daily backups per volume.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: backup-daily
+  namespace: longhorn-system
+spec:
+  cron: "0 2 * * *" # daily 02:00
+  task: backup
+  groups:
+    - default
+  concurrency: 1
+  retain: 7

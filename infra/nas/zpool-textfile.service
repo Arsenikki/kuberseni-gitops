@@ -1,0 +1,7 @@
+[Unit]
+Description=Write ZFS pool metrics for node-exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/zpool-textfile
+Nice=10

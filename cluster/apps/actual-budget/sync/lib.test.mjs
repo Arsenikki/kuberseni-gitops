@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { balanceImportedId, localDate, planBalanceAdjustment, readSecret, trading212AuthHeader } from "./lib.mjs";
+import {
+  balanceImportedId,
+  findCardRepayments,
+  localDate,
+  planBalanceAdjustment,
+  readSecret,
+  trading212AuthHeader,
+} from "./lib.mjs";
 
 test("readSecret: trims, treats missing and empty as absent", async () => {
   const dir = await mkdtemp(join(tmpdir(), "abs-"));
@@ -46,4 +53,46 @@ test("planBalanceAdjustment: re-runs on the same day never add a second transact
   });
   // Back to the pre-adjustment balance: drop it.
   assert.deepEqual(planBalanceAdjustment({ current: 1500, target: 1000, existing }), { action: "delete", id: "t1" });
+});
+
+test("findCardRepayments: pairs a bank debit with the single matching card credit", () => {
+  const accounts = [
+    { id: "bank", name: "Barclays", offbudget: false },
+    { id: "card", name: "Barclaycard Avios", offbudget: false },
+    { id: "amex", name: "Amex", offbudget: false },
+  ];
+  const txByAccount = {
+    bank: [
+      { id: "b1", date: "2026-12-07", amount: -5000, imported_payee: "Barclaycard" },
+      { id: "b2", date: "2026-12-08", amount: -1200, imported_payee: "WAITROSE" },
+      { id: "b3", date: "2026-12-09", amount: -3000, imported_payee: "BARCLAYCARD", transfer_id: "x" },
+      { id: "b4", date: "2026-12-10", amount: -7000, imported_payee: "AMERICAN EXPRESS" },
+    ],
+    card: [
+      { id: "c1", date: "2026-12-08", amount: 5000 },
+      { id: "c2", date: "2026-12-30", amount: 5000 },
+    ],
+    amex: [
+      { id: "a1", date: "2026-12-11", amount: 7000 },
+      { id: "a2", date: "2026-12-12", amount: 7000 },
+    ],
+  };
+  const { pairs, skipped } = findCardRepayments({
+    accounts,
+    txByAccount,
+    payeeNames: {},
+    cards: { "Barclaycard Avios": ["BARCLAYCARD"], Amex: ["AMERICAN EXPRESS"] },
+  });
+  assert.deepEqual(pairs.map((p) => [p.bank.id, p.card.id]), [["b1", "c1"]]);
+  assert.deepEqual(skipped, [{ date: "2026-12-10", bankAccount: "Barclays", cardAccount: "Amex", candidates: 2 }]);
+});
+
+test("findCardRepayments: missing card account is ignored", () => {
+  const { pairs, skipped } = findCardRepayments({
+    accounts: [{ id: "bank", name: "Barclays" }],
+    txByAccount: { bank: [{ id: "b1", date: "2026-12-07", amount: -5000, imported_payee: "BARCLAYCARD" }] },
+    payeeNames: {},
+    cards: { "Barclaycard Avios": ["BARCLAYCARD"] },
+  });
+  assert.deepEqual([pairs, skipped], [[], []]);
 });
