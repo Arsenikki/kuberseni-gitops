@@ -16,7 +16,7 @@ set -euo pipefail
 OWNER=Arsenikki
 BRANCH=ci/arc-runners
 GH_VERSION=2.103.3 # cli/cli release installed where a job needs gh
-DEFAULT_REPOS=(jeeves paseo-homelab resepti coachi captain-core)
+DEFAULT_REPOS=(jeeves paseo-homelab resepti coachi)
 
 dry_run=false
 repos=()
