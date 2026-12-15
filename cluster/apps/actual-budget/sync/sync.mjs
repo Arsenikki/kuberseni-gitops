@@ -25,11 +25,8 @@ const T212_URL = process.env.TRADING212_URL ?? "https://live.trading212.com/api/
 const T212_ACCOUNT = "Trading 212 Stocks ISA";
 // Name the account had before 2026-11-30; renamed in place on the next run.
 const T212_LEGACY_ACCOUNT = "Trading 212";
-// Card account name -> payee keywords seen on the bank side of a repayment.
-const CARD_REPAYMENTS = {
-  "Barclaycard Avios": ["BARCLAYCARD"],
-  Amex: ["AMERICAN EXPRESS", "AMEX"],
-};
+// Credit-card accounts whose repayments get linked to the paying bank account.
+const CARD_ACCOUNTS = ["Barclaycard Avios", "Amex"];
 const DEBUG = process.env.DEBUG === "1" || process.env.LOG_LEVEL === "debug";
 
 // @actual-app/api writes its own debug output to the console, including whole
@@ -82,7 +79,7 @@ async function linkCardRepayments() {
   for (const a of accounts.filter((x) => !x.closed && !x.offbudget)) {
     txByAccount[a.id] = await api.getTransactions(a.id, "2000-01-01", "2100-01-01");
   }
-  const { pairs, skipped } = findCardRepayments({ accounts, txByAccount, payeeNames, cards: CARD_REPAYMENTS });
+  const { pairs, skipped } = findCardRepayments({ accounts, txByAccount, payeeNames, cards: CARD_ACCOUNTS });
   for (const { bank, card } of pairs) {
     // Setting the transfer payee on a transaction that already has transfer_id makes
     // Actual update the linked side instead of inserting a duplicate counterpart.
@@ -90,7 +87,7 @@ async function linkCardRepayments() {
     await api.updateTransaction(card.id, { payee: await transferPayee(bank.account), transfer_id: bank.id });
   }
   for (const s of skipped) {
-    log(`card repayment ${s.date} ${s.bankAccount} -> ${s.cardAccount}: ${s.candidates} candidates, not linked`);
+    log(`card payment ${s.date} ${s.cardAccount}: ${s.candidates ? `${s.candidates} tied bank debits` : "no matching bank debit"}, not linked`);
   }
   log(`card repayments: ${pairs.length} linked, ${skipped.length} left for review`);
 }

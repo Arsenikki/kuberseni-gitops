@@ -54,34 +54,52 @@ export function planBalanceAdjustment({ current, target, existing }) {
 
 // Credit-card repayments arrive twice through bank sync: a debit in the bank
 // account and a credit in the card account. Pair them so they can be linked as
-// one transfer (otherwise the repayment counts as spending). A bank debit pairs
-// with an unlinked card credit of the opposite amount within maxDays, only when
-// exactly one candidate exists; ambiguous cases are reported, never guessed.
-//   cards: { "<card account name>": ["PAYEE KEYWORD", ...] }
+// one transfer (otherwise the repayment counts as spending). The card side is
+// recognised by the card's own wording ("Payment, Thank You", "Payment Received",
+// "Payment by Direct Debit"), so no personal bank-side references are needed:
+// a card credit whose payee contains a cardKeyword pairs with an unlinked bank
+// debit of exactly the opposite amount within maxDays. Pairs are assigned
+// closest-date-first; ties are reported, never guessed, and so are card payments
+// with no matching debit.
+//   cards: ["<card account name>", ...]
 //   txByAccount: { [accountId]: transactions }, payeeNames: { [payeeId]: name }
-export function findCardRepayments({ accounts, txByAccount, payeeNames, cards, maxDays = 7 }) {
-  const pairs = [];
-  const skipped = [];
+export function findCardRepayments({ accounts, txByAccount, payeeNames, cards, cardKeywords = ["PAYMENT"], maxDays = 7 }) {
   const text = (t) => `${t.imported_payee || ""} ${payeeNames[t.payee] || ""}`.toUpperCase();
   const days = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
-  const used = new Set();
-  for (const [cardName, keywords] of Object.entries(cards)) {
-    const card = accounts.find((a) => a.name === cardName && !a.closed);
-    if (!card) continue;
-    for (const bank of accounts.filter((a) => !a.closed && !a.offbudget && !cards[a.name])) {
-      for (const b of txByAccount[bank.id] || []) {
-        if (b.transfer_id || b.amount >= 0 || !keywords.some((k) => text(b).includes(k.toUpperCase()))) continue;
-        const candidates = (txByAccount[card.id] || []).filter(
-          (c) => !c.transfer_id && !used.has(c.id) && c.amount === -b.amount && days(c.date, b.date) <= maxDays,
-        );
-        if (candidates.length === 1) {
-          used.add(candidates[0].id);
-          pairs.push({ bank: b, card: candidates[0], bankAccount: bank.name, cardAccount: cardName });
-        } else {
-          skipped.push({ date: b.date, bankAccount: bank.name, cardAccount: cardName, candidates: candidates.length });
+  const banks = accounts.filter((a) => !a.closed && !a.offbudget && !cards.includes(a.name));
+  const candidates = [];
+  const credits = new Map();
+  for (const card of accounts.filter((a) => !a.closed && cards.includes(a.name))) {
+    for (const c of txByAccount[card.id] || []) {
+      if (c.transfer_id || c.amount <= 0 || !cardKeywords.some((k) => text(c).includes(k.toUpperCase()))) continue;
+      credits.set(c.id, { date: c.date, cardAccount: card.name });
+      for (const bank of banks) {
+        for (const b of txByAccount[bank.id] || []) {
+          if (!b.transfer_id && b.amount === -c.amount && days(b.date, c.date) <= maxDays) {
+            candidates.push({ bank: b, card: c, bankAccount: bank.name, cardAccount: card.name, gap: days(b.date, c.date) });
+          }
         }
       }
     }
+  }
+  candidates.sort((x, y) => x.gap - y.gap || x.card.date.localeCompare(y.card.date));
+  const usedBank = new Set();
+  const doneCard = new Set();
+  const pairs = [];
+  const skipped = [];
+  for (const p of candidates) {
+    if (usedBank.has(p.bank.id) || doneCard.has(p.card.id)) continue;
+    const tied = candidates.filter((q) => q.card.id === p.card.id && q.gap === p.gap && !usedBank.has(q.bank.id)).length;
+    doneCard.add(p.card.id);
+    if (tied > 1) {
+      skipped.push({ date: p.card.date, cardAccount: p.cardAccount, candidates: tied });
+      continue;
+    }
+    usedBank.add(p.bank.id);
+    pairs.push({ bank: p.bank, card: p.card, bankAccount: p.bankAccount, cardAccount: p.cardAccount });
+  }
+  for (const [id, c] of credits) {
+    if (!doneCard.has(id)) skipped.push({ ...c, candidates: 0 });
   }
   return { pairs, skipped };
 }

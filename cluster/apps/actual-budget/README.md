@@ -53,10 +53,11 @@ has 0 or more than 1), then:
    how many accounts synced and how many transactions were new or matched.
 2. **Card repayments:** a card repayment arrives twice (a debit in the bank account
    and a credit in the card account). The job links each such pair as one transfer
-   so it doesn't count as spending: a bank debit whose payee contains a card's
-   keyword (`CARD_REPAYMENTS` in `sync.mjs`) is paired with the single unlinked card
-   credit of the opposite amount within 7 days. Ambiguous cases are logged and left
-   alone. Add new cards to `CARD_REPAYMENTS`.
+   so it doesn't count as spending: a card credit described as a payment ("Payment,
+   Thank You", "Payment Received", "Payment by Direct Debit") pairs with the bank
+   debit of exactly the opposite amount within 7 days, closest date first. Ties and
+   payments with no matching debit are logged and left alone. Card accounts are
+   listed in `CARD_ACCOUNTS` in `sync.mjs`.
 3. **Trading 212:** reads the account value (`totalValue` of
    `GET /api/v0/equity/account/summary`: cash + investments, in the account's
    primary currency) and sets the off-budget account **"Trading 212 Stocks ISA"** to it (the key belongs to the Stocks & Shares ISA; an account named "Trading 212" from before 2026-11-30 is renamed on the next run). The
