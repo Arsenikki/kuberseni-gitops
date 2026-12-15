@@ -250,6 +250,18 @@
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
+    // TEMPORARY (2026-12-15, re-enable after 2027-01-05): ghcr.io answers Renovate's
+    // tag lookup for linuxserver/orcaslicer with HTTP 429 most hours (via lscr.io and,
+    // after the alias above, ghcr.io directly). A 429 is an external host error that
+    // aborts the whole run, so every other update in this repo stalled with it (06:00,
+    // 07:00, 08:00, 11:00 and 12:00 runs on 2026-12-15). Its v2.5.4-ls57 PR is already
+    // open. Delete this rule to resume orcaslicer updates.
+    {
+      "description": ["Pause orcaslicer lookups: ghcr 429s abort every run (temporary)"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["lscr.io/linuxserver/orcaslicer", "ghcr.io/linuxserver/orcaslicer"],
+      "enabled": false
+    },
     // commit message topics
     {
       "matchDatasources": ["helm"],
