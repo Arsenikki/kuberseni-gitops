@@ -1,0 +1,321 @@
+---
+apiVersion: v1
+data:
+  hive_vthermo.py: |
+    """Virtual Hive thermostat (SLT6b look-alike) on a Silicon Labs EmberZNet NCP.
+
+    Lets a Hive SLR2x receiver be controlled from Zigbee2MQTT/HA without a Hive thermostat.
+    The NCP must already carry a Computime-OUI EUI64 (00:1E:5E:...), the receiver only pairs
+    with thermostats whose IEEE has that prefix.
+
+    Usage (env):
+      NCP=socket://192.168.1.108:8888 CHANNEL=11 PAN=0xF1CA EXT_PAN=5d6133d0ef5e2964
+      MQTT_HOST=... MQTT_USER=... MQTT_PASS=... TEMP_TOPIC=zigbee2mqtt/living_room_temp_sensor
+      python3 hive_vthermo.py
+    """
+    import asyncio
+    import json
+    import logging
+    import os
+    import struct
+    import time
+
+    import bellows.cli.util as util
+    import bellows.types as t
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    log = logging.getLogger("vthermo")
+    logging.getLogger("bellows").setLevel(logging.WARNING)
+
+    NCP = os.environ.get("NCP", "socket://192.168.1.108:8888")
+    CHANNEL = int(os.environ.get("CHANNEL", "11"))
+    PAN = int(os.environ.get("PAN", "0xF1CA"), 16)
+    EXT_PAN = bytes.fromhex(os.environ.get("EXT_PAN", "5d6133d0ef5e2964"))
+    REPORT_INTERVAL = int(os.environ.get("REPORT_INTERVAL", "120"))
+    EP = 9
+    IN_CLUSTERS = [0x0000, 0x0001, 0x0003, 0x0009, 0x000A, 0x0020, 0x0201, 0x0402, 0x0204, 0xFD00]
+    OUT_CLUSTERS = [0x0000, 0x0003, 0x0019, 0x0201]
+
+    U8, U16, U32, I16, ENUM8, BMP8, STR, BOOL, UTC = 0x20, 0x21, 0x23, 0x29, 0x30, 0x18, 0x42, 0x10, 0xE2
+    state = {"temp": float(os.environ.get("DEFAULT_TEMP", "19.0")), "temp_ts": 0}
+
+
+    def attrs():
+        temp = int(round(state["temp"] * 100))
+        return {
+            0x0000: {0x0000: (U8, 3), 0x0001: (U8, 1), 0x0002: (U8, 2), 0x0003: (U8, 1),
+                     0x0004: (STR, "Computime"), 0x0005: (STR, "SLT6b"), 0x0006: (STR, "20240308"),
+                     0x0007: (ENUM8, 3), 0x0010: (STR, ""), 0x4000: (STR, "vthermo-0.1")},
+            0x0001: {0x0020: (U8, 30), 0x0021: (U8, 200)},
+            0x0003: {0x0000: (U16, 0)},
+            0x000A: {0x0000: (UTC, int(time.time()) - 946684800), 0x0001: (BMP8, 0x02),
+                     0x0007: (U32, int(time.time()) - 946684800)},
+            0x0020: {0x0000: (U32, 14400), 0x0001: (U32, 1200), 0x0002: (U16, 4)},
+            0x0201: {0x0000: (I16, temp), 0x0012: (I16, 2000), 0x001B: (ENUM8, 2), 0x001C: (ENUM8, 4)},
+            0x0204: {0x0000: (ENUM8, 0), 0x0001: (ENUM8, 0)},
+            0x0402: {0x0000: (I16, temp), 0x0001: (I16, -2000), 0x0002: (I16, 5000), 0x0003: (U16, 10)},
+        }
+
+
+    def enc(dtype, value):
+        if dtype == STR:
+            b = value.encode()
+            return bytes([len(b)]) + b
+        fmt = {U8: "<B", ENUM8: "<B", BMP8: "<B", BOOL: "<B", U16: "<H", I16: "<h", U32: "<I", UTC: "<I"}[dtype]
+        return struct.pack(fmt, value)
+
+
+    class VThermo:
+        def __init__(self):
+            self.ezsp = None
+            self.tag = 0
+            self.tsn = 0
+            self.up = asyncio.Event()
+
+        def next_tag(self):
+            self.tag = (self.tag + 1) & 0xFF
+            return self.tag
+
+        def next_tsn(self):
+            self.tsn = (self.tsn + 1) & 0xFF
+            return self.tsn
+
+        def aps(self, cluster, dst_ep, profile=0x0104):
+            return t.EmberApsFrame(
+                profileId=profile, clusterId=cluster, sourceEndpoint=EP, destinationEndpoint=dst_ep,
+                options=t.EmberApsOption.APS_OPTION_RETRY | t.EmberApsOption.APS_OPTION_ENABLE_ROUTE_DISCOVERY,
+                groupId=0, sequence=0,
+            )
+
+        async def send(self, dest, cluster, dst_ep, payload, via_binding=None):
+            mtype = t.EmberOutgoingMessageType.OUTGOING_VIA_BINDING if via_binding is not None else t.EmberOutgoingMessageType.OUTGOING_DIRECT
+            idx = via_binding if via_binding is not None else dest
+            res = await self.ezsp.sendUnicast(mtype, idx, self.aps(cluster, dst_ep), self.next_tag(), payload)
+            return res
+
+        # ---------- incoming ----------
+        def cb(self, name, args):
+            if name == "stackStatusHandler":
+                log.info("stack status %s", args[0])
+                if str(args[0]).endswith("NETWORK_UP"):
+                    self.up.set()
+                return
+            if name != "incomingMessageHandler":
+                return
+            _type, aps, _lqi, _rssi, sender, binding_idx, _addr_idx, msg = args
+            msg = bytes(msg)
+            if aps.profileId == 0:
+                log.info("ZDO from 0x%04x cluster 0x%04x %s", sender, aps.clusterId, msg.hex())
+                return
+            if aps.destinationEndpoint not in (EP, 0xFF):
+                log.info("frame to ep %d (answering as ep9) from 0x%04x cl 0x%04x %s", aps.destinationEndpoint, sender, aps.clusterId, msg.hex())
+            asyncio.get_event_loop().create_task(self.on_zcl(sender, aps, msg))
+
+        async def on_zcl(self, sender, aps, d):
+            if len(d) < 3:
+                return
+            fc = d[0]
+            i = 1
+            mfr = None
+            if fc & 0x04:
+                mfr = struct.unpack_from("<H", d, 1)[0]
+                i = 3
+            tsn, cmd = d[i], d[i + 1]
+            body = d[i + 2:]
+            ftype = fc & 0x03
+            log.info("ZCL from 0x%04x ep%d cl 0x%04x fc=%02x mfr=%s cmd=%02x body=%s",
+                     sender, aps.sourceEndpoint, aps.clusterId, fc, mfr, cmd, body.hex())
+            hdr = bytes([0x18 | (0x04 if mfr is not None else 0)]) + (struct.pack("<H", mfr) if mfr is not None else b"") + bytes([tsn])
+            reply = None
+            if ftype == 0 and cmd == 0x00:  # read attributes
+                table = {} if mfr is not None else attrs().get(aps.clusterId, {})
+                recs = b""
+                for k in range(0, len(body) - 1, 2):
+                    aid = struct.unpack_from("<H", body, k)[0]
+                    if aid in table:
+                        dt, val = table[aid]
+                        recs += struct.pack("<HBB", aid, 0, dt) + enc(dt, val)
+                    else:
+                        recs += struct.pack("<HB", aid, 0x86)
+                reply = hdr + bytes([0x01]) + recs
+            elif ftype == 0 and cmd == 0x06:  # configure reporting
+                reply = hdr + bytes([0x07, 0x00])
+            elif ftype == 0 and cmd in (0x02, 0x03):  # write attributes
+                reply = hdr + bytes([0x04, 0x00])
+            elif ftype == 0 and cmd == 0x0C:  # discover attributes
+                table = attrs().get(aps.clusterId, {})
+                reply = hdr + bytes([0x0D, 0x01]) + b"".join(struct.pack("<HB", a, v[0]) for a, v in sorted(table.items()))
+            elif not (fc & 0x10) and not (ftype == 0 and cmd in (0x01, 0x04, 0x07, 0x0B, 0x0D)):
+                reply = hdr + bytes([0x0B, cmd, 0x00])  # default response: success
+            if reply is not None:
+                try:
+                    await self.send(sender, aps.clusterId, aps.sourceEndpoint, reply)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("reply failed: %s", e)
+
+        async def receiver_bound(self):
+            for idx in range(16):
+                status, b = await self.ezsp.getBinding(idx)
+                if status == t.EmberStatus.SUCCESS and int(b.type) == 1 and b.local == EP and str(b.identifier).startswith("00:1e:5e"):
+                    return True
+            return False
+
+        async def announce(self):
+            nwk = (await self.ezsp.getNodeId())[0]
+            eui = (await self.ezsp.getEui64())[0]
+            cap = int(os.environ.get("ANNOUNCE_CAPABILITY", "0x8e"), 16)
+            payload = bytes([self.next_tsn()]) + struct.pack("<H", nwk) + bytes(eui.serialize()) + bytes([cap])
+            frame = t.EmberApsFrame(profileId=0, clusterId=0x0013, sourceEndpoint=0, destinationEndpoint=0,
+                                    options=t.EmberApsOption(0), groupId=0, sequence=0)
+            res = await self.ezsp.sendBroadcast(0xFFFD, frame, 30, self.next_tag(), payload)
+            log.info("Device_annce nwk 0x%04x eui %s cap 0x%02x -> %s", nwk, eui, cap, res)
+
+        async def announce_loop(self):
+            await self.up.wait()
+            while True:
+                try:
+                    if not await self.receiver_bound():
+                        await self.announce()
+                except Exception as e:  # noqa: BLE001
+                    log.warning("announce failed: %s", e)
+                await asyncio.sleep(int(os.environ.get("ANNOUNCE_INTERVAL", "60")))
+
+        # ---------- periodic temperature report ----------
+        async def report_loop(self):
+            await self.up.wait()
+            await asyncio.sleep(10)
+            while True:
+                try:
+                    await self.report_temperature()
+                except Exception as e:  # noqa: BLE001
+                    log.warning("report failed: %s", e)
+                await asyncio.sleep(REPORT_INTERVAL)
+
+        async def report_temperature(self):
+            temp = int(round(state["temp"] * 100))
+            payload = bytes([0x18, self.next_tsn(), 0x0A]) + struct.pack("<HBh", 0x0000, I16, temp)
+            sent = 0
+            for idx in range(16):
+                status, b = await self.ezsp.getBinding(idx)
+                if status != t.EmberStatus.SUCCESS or int(b.type) != 1 or b.clusterId != 0x0402 or b.local != EP:
+                    continue
+                res = await self.send(None, 0x0402, b.remote, payload, via_binding=idx)
+                log.info("temp report %.2fC via binding %d -> %s ep%d: %s", state["temp"], idx, b.identifier, b.remote, res)
+                sent += 1
+            if not sent:
+                log.info("no 0x0402 binding yet (not paired with a receiver); temp=%.2f", state["temp"])
+
+        # ---------- temperature source ----------
+        async def mqtt_loop(self):
+            host = os.environ.get("MQTT_HOST")
+            topic = os.environ.get("TEMP_TOPIC")
+            if not host or not topic:
+                log.info("no MQTT temp source configured, using %.2f", state["temp"])
+                return
+            import paho.mqtt.client as mqtt
+
+            loop = asyncio.get_running_loop()
+
+            def on_msg(_c, _u, m):
+                try:
+                    v = json.loads(m.payload).get("temperature")
+                    if isinstance(v, (int, float)):
+                        state["temp"], state["temp_ts"] = float(v), time.time()
+                except Exception:  # noqa: BLE001
+                    pass
+
+            c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="hive-vthermo")
+            c.username_pw_set(os.environ.get("MQTT_USER"), os.environ.get("MQTT_PASS"))
+            c.on_message = on_msg
+            c.on_connect = lambda cl, *_a: cl.subscribe(topic)
+            await loop.run_in_executor(None, c.connect, host, int(os.environ.get("MQTT_PORT", "1883")), 60)
+            c.loop_start()
+            log.info("MQTT temp source %s on %s", topic, host)
+
+        async def clean_bindings(self):
+            for idx in range(16):
+                status, b = await self.ezsp.getBinding(idx)
+                if status != t.EmberStatus.SUCCESS:
+                    log.info("binding %d: status %s", idx, status)
+                    continue
+                if int(b.type) == 0:
+                    continue
+                keep = b.local == EP
+                log.info("binding %d: type=%s local=%d cl=0x%04x -> %s ep%d %s", idx, b.type, b.local, b.clusterId, b.identifier, b.remote, "keep" if keep else "DELETE")
+                if not keep:
+                    log.info("  deleteBinding -> %s", await self.ezsp.deleteBinding(idx))
+
+        # ---------- network ----------
+        async def start(self):
+            self.ezsp = await util.setup(NCP, 115200)
+            self.ezsp.add_callback(self.cb)
+            log.info("NCP eui64 %s", (await self.ezsp.getEui64())[0])
+            for cid, val in ((t.EzspConfigId.CONFIG_STACK_PROFILE, 2), (t.EzspConfigId.CONFIG_SECURITY_LEVEL, 5),
+                             (t.EzspConfigId.CONFIG_BINDING_TABLE_SIZE, 16), (t.EzspConfigId.CONFIG_ADDRESS_TABLE_SIZE, 8),
+                             (t.EzspConfigId.CONFIG_KEY_TABLE_SIZE, 4)):
+                log.info("config %s=%d -> %s", cid.name, val, (await self.ezsp.setConfigurationValue(cid, val))[0])
+            log.info("binding modification policy -> %s", await self.ezsp.setPolicy(
+                t.EzspPolicyId.BINDING_MODIFICATION_POLICY, t.EzspDecisionId.ALLOW_BINDING_MODIFICATION))
+            res = await self.ezsp.addEndpoint(EP, 0x0104, 0x0302, 1, len(IN_CLUSTERS), len(OUT_CLUSTERS), IN_CLUSTERS, OUT_CLUSTERS)
+            log.info("addEndpoint 9 -> %s", res)
+
+            (st,) = await self.ezsp.networkInit(networkInitBitmask=t.EmberNetworkInitBitmask(0))
+            log.info("networkInit -> %s", st)
+            if st == t.EmberStatus.SUCCESS:
+                try:
+                    await asyncio.wait_for(self.up.wait(), 20)
+                except TimeoutError:
+                    pass
+            if self.up.is_set():
+                _s, _nt, params = await self.ezsp.getNetworkParameters()
+                if params.panId == PAN:
+                    await self.clean_bindings()
+                    log.info("resumed network pan 0x%04x as %s, node 0x%04x", params.panId, _nt, (await self.ezsp.getNodeId())[0])
+                    return
+                log.info("joined to foreign pan 0x%04x, leaving", params.panId)
+                self.up.clear()
+                await self.ezsp.leaveNetwork()
+                await asyncio.sleep(5)
+            await self.join()
+
+        async def join(self):
+            bm = (t.EmberInitialSecurityBitmask.TRUST_CENTER_GLOBAL_LINK_KEY
+                  | t.EmberInitialSecurityBitmask.HAVE_PRECONFIGURED_KEY
+                  | t.EmberInitialSecurityBitmask.REQUIRE_ENCRYPTED_KEY)
+            sec = t.EmberInitialSecurityState(
+                bitmask=bm, preconfiguredKey=t.KeyData(b"ZigBeeAlliance09"), networkKey=t.KeyData(b"\0" * 16),
+                networkKeySequenceNumber=0, preconfiguredTrustCenterEui64=t.EUI64([0] * 8),
+            )
+            log.info("setInitialSecurityState -> %s", await self.ezsp.setInitialSecurityState(sec))
+            params = t.EmberNetworkParameters(
+                extendedPanId=t.ExtendedPanId.convert(":".join(f"{b:02x}" for b in EXT_PAN)), panId=PAN, radioTxPower=8, radioChannel=CHANNEL,
+                joinMethod=t.EmberJoinMethod.USE_MAC_ASSOCIATION, nwkManagerId=0, nwkUpdateId=0, channels=t.Channels.ALL_CHANNELS,
+            )
+            for attempt in range(1, 31):
+                self.up.clear()
+                st = await self.ezsp.joinNetwork(t.EmberNodeType.ROUTER, params)
+                log.info("joinNetwork attempt %d -> %s", attempt, st)
+                try:
+                    await asyncio.wait_for(self.up.wait(), 25)
+                    log.info("JOINED pan 0x%04x node 0x%04x", PAN, (await self.ezsp.getNodeId())[0])
+                    return
+                except TimeoutError:
+                    log.info("join timed out (is permit_join open?)")
+            raise SystemExit("could not join")
+
+
+    async def main():
+        v = VThermo()
+        await v.mqtt_loop()
+        await v.start()
+        await asyncio.gather(v.report_loop(), v.announce_loop())
+
+
+    if __name__ == "__main__":
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        loop.run_until_complete(main())
+kind: ConfigMap
+metadata:
+  name: hive-vthermo-script
+  namespace: home-automation
