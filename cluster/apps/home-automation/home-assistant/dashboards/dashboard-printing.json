@@ -28,7 +28,7 @@
               "force_icon": true,
               "scrolling_effect": false,
               "state_content": [
-                "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.snapmaker_u1_current_layer') }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
+                "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set layer = states('sensor.snapmaker_u1_current_layer') | int(0) %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}{% if layer < 1 %}Preparing{% else %}Printing {{ p }}% · layer {{ layer }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
               ],
               "button_action": {
                 "tap_action": {
@@ -110,7 +110,7 @@
                 }
               ],
               "state_content": [
-                "{% set eta = states('sensor.snapmaker_u1_print_eta') %}{{ as_timestamp(eta) | timestamp_custom('%a %H:%M') if eta not in ['unknown', 'unavailable'] else '–' }}"
+                "{% set layer = states('sensor.snapmaker_u1_current_layer') | int(0) %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{{ 'N/A' if layer < 1 else (as_timestamp(eta) | timestamp_custom('%a %H:%M') if eta not in ['unknown', 'unavailable'] else '–') }}"
               ]
             },
             {
@@ -148,7 +148,7 @@
                   ]
                 }
               ],
-              "content": "{% set u1 = states.sensor | selectattr('entity_id', 'match', 'sensor\\\\.snapmaker_u1_') | list %}{% set file = u1 | selectattr('entity_id', 'search', 'file_?name$') | first %}{% set took = u1 | selectattr('entity_id', 'search', 'print_duration$') | first %}{% set left = u1 | selectattr('entity_id', 'search', 'time_remaining$') | first %}{% set img = states.image | selectattr('entity_id', 'match', 'image\\\\.snapmaker_u1_') | first %}{% if img and img.attributes.entity_picture %}<img src=\"{{ img.attributes.entity_picture }}\" width=\"96\" align=\"right\">\n\n{% endif %}{% if file and file.state not in ['unknown', 'unavailable', ''] %}**{{ file.state | regex_replace('\\\\.gcode$', '') }}**\n\n{% endif %}Elapsed {% if took and took.state is is_number %}{% set u = took.attributes.unit_of_measurement %}{% set sec = (took.state | float * (3600 if u == 'h' else 60 if u == 'min' else 1)) | int %}{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}–{% endif %} · left {% if left and left.state is is_number %}{% set u = left.attributes.unit_of_measurement %}{% set sec = (left.state | float * (3600 if u == 'h' else 60 if u == 'min' else 1)) | int %}{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}–{% endif %}"
+              "content": "{% set u1 = states.sensor | selectattr('entity_id', 'match', 'sensor\\\\.snapmaker_u1_') | list %}{% set file = u1 | selectattr('entity_id', 'search', 'file_?name$') | first %}{% set took = u1 | selectattr('entity_id', 'search', 'print_duration$') | first %}{% set left = u1 | selectattr('entity_id', 'search', 'time_remaining$') | first %}{% set layer = states('sensor.snapmaker_u1_current_layer') | int(0) %}{% set img = states.image | selectattr('entity_id', 'match', 'image\\\\.snapmaker_u1_') | first %}{% if img and img.attributes.entity_picture %}<img src=\"{{ img.attributes.entity_picture }}\" width=\"96\" align=\"right\">\n\n{% endif %}{% if file and file.state not in ['unknown', 'unavailable', ''] %}**{{ file.state | regex_replace('\\\\.gcode$', '') }}**\n\n{% endif %}Elapsed {% if true and took and took.state is is_number %}{% set u = took.attributes.get('unit_of_measurement') %}{% set sec = (took.state | float * (3600 if u == 'h' else 60 if u == 'min' else 1)) | int %}{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}{{ 'N/A' if not (true) else '–' }}{% endif %} · left {% if layer >= 1 and left and left.state is is_number %}{% set u = left.attributes.get('unit_of_measurement') %}{% set sec = (left.state | float * (3600 if u == 'h' else 60 if u == 'min' else 1)) | int %}{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}{{ 'N/A' if not (layer >= 1) else '–' }}{% endif %}"
             },
             {
               "type": "custom:bubble-card",
@@ -187,7 +187,7 @@
                   "force_icon": true,
                   "scrolling_effect": false,
                   "state_content": [
-                    "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}Printing {{ p }}% · layer {{ states('sensor.snapmaker_u1_current_layer') }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
+                    "{% set st = states('sensor.snapmaker_u1_print_state') %}{% set p = states('sensor.snapmaker_u1_print_progress') | float(0) | round(0) | int %}{% set layer = states('sensor.snapmaker_u1_current_layer') | int(0) %}{% set eta = states('sensor.snapmaker_u1_print_eta') %}{% if st == 'printing' %}{% if layer < 1 %}Preparing{% else %}Printing {{ p }}% · layer {{ layer }}/{{ states('sensor.snapmaker_u1_total_layers') }}{% if eta not in ['unknown', 'unavailable'] %} · done {{ as_timestamp(eta) | timestamp_custom('%H:%M') }}{% endif %}{% endif %}{% elif st == 'paused' %}Paused {{ p }}%{% elif is_state('input_boolean.snapmaker_u1_plate_clear', 'off') and st in ['complete', 'cancelled', 'error'] %}{{ 'Finished' if st == 'complete' else st | capitalize }}: remove the print{% elif st in ['unknown', 'unavailable'] %}Offline{% else %}Idle{% endif %}{% set q = states('sensor.snapmaker_u1_queue') | int(0) %}{% if q %} · {{ q }} queued{% endif %}"
                   ],
                   "button_action": {
                     "tap_action": {
@@ -629,7 +629,7 @@
             },
             {
               "type": "markdown",
-              "content": "{% set tc = states | selectattr('entity_id', 'search', '^[a-z_]+\\\\.snapmaker_u1_.*top_cover') | rejectattr('domain', 'in', ['button', 'number']) | list %}{% if tc %}**Top Cover**\n\n{% for e in tc | sort(attribute='name') %}- {{ e.name | replace('Snapmaker U1 ', '') }}: {% if e and e.state not in ['unknown', 'unavailable'] %}{{ e.state }}{{ (' ' ~ e.attributes.unit_of_measurement) if e.attributes.unit_of_measurement else '' }}{% else %}–{% endif %}\n{% endfor %}{% else %}Top Cover: no entities (not plugged in, or not exposed by the integration).{% endif %}"
+              "content": "{% set tc = states | selectattr('entity_id', 'search', '^[a-z_]+\\\\.snapmaker_u1_.*top_cover') | rejectattr('domain', 'in', ['button', 'number']) | list %}{% if tc %}**Top Cover**\n\n{% for e in tc | sort(attribute='name') %}- {{ e.name | replace('Snapmaker U1 ', '') }}: {% if e and e.state not in ['unknown', 'unavailable'] %}{{ e.state }}{% set u = e.attributes.get('unit_of_measurement') %}{{ (' ' ~ u) if u else '' }}{% else %}–{% endif %}\n{% endfor %}{% else %}Top Cover: no entities (not plugged in, or not exposed by the integration).{% endif %}"
             },
             {
               "type": "custom:bubble-card",
