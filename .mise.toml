@@ -16,7 +16,7 @@ age = "1.4.0"
 opentofu = "1.12.2"
 
 # Utilities
-yq = "4.54.3"
+yq = "4.55.1"
 # kubectl + jq: infra/scripts/talos-drain-check.sh (run by task talos:upgrade*)
 kubectl = "1.35.10"
 jq = "1.8.2"
