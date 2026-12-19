@@ -11,6 +11,12 @@
 # (thin-pool hygiene) — it does NOT reach inside individual volumes, so neither problem
 # was ever cleaned up automatically.
 #
+# DAILY since 2026-12-19: worker-02's 129 GiB data disk dropped below Longhorn's 25%
+# minimal-available (28.6 GiB free → "not schedulable" alert). A manual in-volume trim of
+# all 47 volumes plus purging the removed snapshots got it back to 33.9 GiB. Weekly let
+# churny volumes (renovate cache, paseo workspaces) eat that margin between runs. The disk
+# can't grow (nas thin pool, see infra/terraform/vms.tf), so reclaim daily.
+#
 # concurrency: 1 everywhere — maintenance is deliberately serialized. Originally because
 # the old 4-core N5105 nas host (worker-02) could not sustain parallel heavy Longhorn IO
 # (a 5-wide replica rebuild crashlooped it on 2026-10-25); nas is now a Ryzen 5800U,
@@ -22,10 +28,10 @@
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
-  name: filesystem-trim-weekly
+  name: filesystem-trim-daily
   namespace: longhorn-system
 spec:
-  cron: "0 4 * * 0" # Sundays 04:00 (after the 03:00 node-level longhorn-fstrim)
+  cron: "0 4 * * *" # daily 04:00 (after 02:00 backups and the 03:00 node-level longhorn-fstrim)
   task: filesystem-trim
   groups:
     - default
@@ -33,15 +39,15 @@ spec:
   retain: 0
 ---
 # Deletes system/expired snapshots and PURGES removed-but-stuck snapshots so they can't
-# accumulate for weeks (the 30.7 GiB markRemoved snapshot on seaweedfs sat un-purged
+# accumulate (the 30.7 GiB markRemoved snapshot on seaweedfs sat un-purged
 # until it was found by hand).
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
-  name: snapshot-cleanup-weekly
+  name: snapshot-cleanup-daily
   namespace: longhorn-system
 spec:
-  cron: "30 4 * * 0" # Sundays 04:30, after the trim
+  cron: "30 4 * * *" # daily 04:30, after the trim
   task: snapshot-cleanup
   groups:
     - default
