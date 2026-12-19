@@ -48,6 +48,11 @@ spec:
               value: 5d6133d0ef5e2964
             - name: REPORT_INTERVAL
               value: "120"
+            # Keep repeating the last temperature through short Z2M/MQTT outages.
+            # The receiver stops heating ~6-9 min after its thermostat goes
+            # silent (tested 2026-12-19), so going quiet is the fail-safe.
+            - name: STALE_AFTER
+              value: "7200"
             - name: MQTT_HOST
               value: mosquitto.home-automation.svc.cluster.local
             - name: TEMP_TOPIC

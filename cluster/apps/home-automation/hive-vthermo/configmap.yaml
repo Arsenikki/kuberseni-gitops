@@ -37,7 +37,22 @@ data:
     OUT_CLUSTERS = [0x0000, 0x0003, 0x0019, 0x0201]
 
     U8, U16, U32, I16, ENUM8, BMP8, STR, BOOL, UTC = 0x20, 0x21, 0x23, 0x29, 0x30, 0x18, 0x42, 0x10, 0xE2
+    STALE_AFTER = int(os.environ.get("STALE_AFTER", "900"))  # seconds
     state = {"temp": float(os.environ.get("DEFAULT_TEMP", "19.0")), "temp_ts": 0}
+    # Zigbee sensors bound to our EP9: nwk -> (celsius, timestamp); MQTT fallback in mqtt_temp
+    zb_sensors = {}
+    mqtt_temp = {"v": None, "ts": 0}
+
+
+    def current_temp():
+        """Average of fresh Zigbee-bound sensors, else fresh MQTT value, else None (stale)."""
+        now = time.time()
+        fresh = [v for v, ts in zb_sensors.values() if now - ts < STALE_AFTER]
+        if fresh:
+            return round(sum(fresh) / len(fresh), 2), "zigbee(%d)" % len(fresh)
+        if mqtt_temp["v"] is not None and now - mqtt_temp["ts"] < STALE_AFTER:
+            return mqtt_temp["v"], "mqtt"
+        return None, "stale"
 
 
     def attrs():
@@ -127,6 +142,19 @@ data:
                      sender, aps.sourceEndpoint, aps.clusterId, fc, mfr, cmd, body.hex())
             hdr = bytes([0x18 | (0x04 if mfr is not None else 0)]) + (struct.pack("<H", mfr) if mfr is not None else b"") + bytes([tsn])
             reply = None
+            if ftype == 0 and cmd == 0x0A and aps.clusterId == 0x0402 and mfr is None:
+                k = 0
+                while k + 3 <= len(body):
+                    aid, dt = struct.unpack_from("<HB", body, k)
+                    if dt == I16 and k + 5 <= len(body):
+                        val = struct.unpack_from("<h", body, k + 3)[0]
+                        if aid == 0x0000 and val != -32768:
+                            zb_sensors[sender] = (val / 100.0, time.time())
+                            log.info("sensor 0x%04x reports %.2fC", sender, val / 100.0)
+                            asyncio.get_event_loop().create_task(self.maybe_report())
+                        k += 5
+                    else:
+                        break
             if ftype == 0 and cmd == 0x00:  # read attributes
                 table = {} if mfr is not None else attrs().get(aps.clusterId, {})
                 recs = b""
@@ -191,8 +219,19 @@ data:
                     log.warning("report failed: %s", e)
                 await asyncio.sleep(REPORT_INTERVAL)
 
+        async def maybe_report(self):
+            value, _src = current_temp()
+            if value is not None and abs(value - state.get("last_sent", -999)) >= 0.1:
+                await self.report_temperature()
+
         async def report_temperature(self):
-            temp = int(round(state["temp"] * 100))
+            value, src = current_temp()
+            if value is None:
+                log.warning("all temperature sources stale (> %ds): not reporting", STALE_AFTER)
+                return
+            state["temp"], state["last_sent"] = value, value
+            log.info("temperature %.2fC from %s", value, src)
+            temp = int(round(value * 100))
             payload = bytes([0x18, self.next_tsn(), 0x0A]) + struct.pack("<HBh", 0x0000, I16, temp)
             sent = 0
             for idx in range(16):
@@ -220,7 +259,7 @@ data:
                 try:
                     v = json.loads(m.payload).get("temperature")
                     if isinstance(v, (int, float)):
-                        state["temp"], state["temp_ts"] = float(v), time.time()
+                        mqtt_temp["v"], mqtt_temp["ts"] = float(v), time.time()
                 except Exception:  # noqa: BLE001
                     pass
 
