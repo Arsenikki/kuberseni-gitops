@@ -8,7 +8,7 @@
 # only). Each repo brings its own config (here: .github/renovate.json5).
 image:
   repository: ghcr.io/mend/renovate-ce
-  tag: "15.12.0"
+  tag: "16.1.0"
 
 renovate:
   # You must accept Mend's ToS (https://www.mend.io/terms-of-service/) — 'y'.
@@ -85,7 +85,7 @@ renovate:
 # as the main container (already on the node).
 initContainers:
   - name: purge-package-cache
-    image: ghcr.io/mend/renovate-ce:15.12.0-full
+    image: ghcr.io/mend/renovate-ce:16.1.0-full
     command: ["sh", "-c", "rm -rf /tmp/renovate/cache/*"]
     volumeMounts:
       - name: renovate-ce-cache-volume
