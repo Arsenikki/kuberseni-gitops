@@ -93,7 +93,8 @@ query_frontend:
   resources:
     requests:
       cpu: 25m
-      memory: 160Mi
+      # 7d max 60Mi (2026-12-19 audit); was 160Mi
+      memory: 80Mi
 query_scheduler:
   replicas: 1
   resources:
