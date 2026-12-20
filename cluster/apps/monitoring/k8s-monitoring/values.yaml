@@ -88,9 +88,14 @@ telemetryServices:
 # placement/rebalancing. Limits are intentionally omitted to avoid CPU throttling
 # scrape/WAL work. Sized from observed usage: alloy-metrics scrapes the whole
 # cluster (heaviest); logs tails pods; singleton only does events + rule sync.
+# Tier (controller.priorityClassName, alloy chart key): kuberseni-important, see
+# cluster/apps/priority-classes/priority-classes.yaml. Metrics/logs/events are
+# how a memory-pressure incident gets diagnosed afterwards.
 collectors:
   alloy-metrics:
     enabled: true
+    controller:
+      priorityClassName: kuberseni-important
     # Probe gw's DNS (Unbound on 192.168.1.1) every minute. gw is the LAN's DNS server
     # and serves arsenikki.casa locally (infra/nixos localDns); nas.proxmox resolves to
     # 192.168.1.12 both from that local zone and, before it, from public DNS.
@@ -157,6 +162,7 @@ collectors:
     # Mount host /var/log/pods so the DaemonSet can tail container logs (Talos exposes them here).
     presets: [filesystem-log-reader]
     controller:
+      priorityClassName: kuberseni-important
       tolerations:
         - operator: Exists
     alloy:
@@ -166,6 +172,8 @@ collectors:
           memory: 128Mi
   alloy-singleton:
     enabled: true
+    controller:
+      priorityClassName: kuberseni-important
     alloy:
       resources:
         requests:

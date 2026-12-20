@@ -52,7 +52,9 @@ spec:
         app: paseo-generic
         app.kubernetes.io/part-of: paseo-homelab
     spec:
-      priorityClassName: kuberseni-critical
+      # No PriorityClass (default 0): an interactive agent workspace, not
+      # home-critical. With a 6Gi limit it is a likely memory-pressure source
+      # and must not outrank Home Assistant / zigbee / auth under eviction.
       serviceAccountName: paseo-generic
       imagePullSecrets:
         - name: ghcr-credentials
