@@ -28,7 +28,7 @@ spec:
           containers:
             - name: vacuum
               # Same version as the seaweedfs chart (cluster/argocd/apps/seaweedfs.yaml).
-              image: chrislusf/seaweedfs:4.34
+              image: chrislusf/seaweedfs:4.59
               command:
                 - sh
                 - -c
