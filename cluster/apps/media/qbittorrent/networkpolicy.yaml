@@ -101,9 +101,14 @@ spec:
   # ======================================================================
   egress:
     # 1) DNS to CoreDNS / kube-dns in kube-system. The pod is dnsPolicy
-    #    ClusterFirst, so qbittorrent resolves tracker hostnames here.
-    #    gluetun does NOT need it: the WireGuard endpoint is an IP from its
-    #    built-in server list, and its own resolver (1.1.1.1) runs in the tunnel.
+    #    ClusterFirst, but once gluetun is up it rewrites the shared
+    #    /etc/resolv.conf to `nameserver 1.1.1.1` ("Keep existing
+    #    nameserver(s): no"), so ALL containers resolve through wg0 and this
+    #    rule is normally unused (no kube-dns flows seen in Hubble). It only
+    #    covers lookups made before gluetun rewrites resolv.conf. Plain DNS to
+    #    1.1.1.1:53 over eth0 (tunnel down) is DROPPED by the world rule below.
+    #    gluetun itself does NOT need it: the WireGuard endpoint is an IP from
+    #    its built-in server list.
     #    L4 ONLY: this cluster has no Cilium L7 proxy, so an L7 `rules: dns:`
     #    block makes the WHOLE policy Invalid + UNENFORCED (it silently was for
     #    ~118d). The ingress/egress identity+entity rules still do the isolation.
