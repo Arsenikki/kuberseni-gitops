@@ -5,6 +5,14 @@ global:
   # incident Authentik (BestEffort, no requests) got starved off a wedged node
   # and every SSO-protected app 500'd. Propagates to server + worker.
   priorityClassName: kuberseni-critical
+  # Security pin: the 2026.5.x chart line stops at 2026.5.6, but the fixes for
+  # GHSA-hp5v-fgcf-jhrh (critical) and GHSA-j3px-vjgh-6p6f landed in image
+  # 2026.5.9. Server and worker inherit this. Same minor as the chart, so no
+  # minor migration. Remove the pin (or move it up with the chart) when taking
+  # the next minor (2026.8), otherwise it holds the app back on 2026.5.
+  image:
+    repository: ghcr.io/goauthentik/server
+    tag: "2026.5.10"
   # Non-secret PostgreSQL connection params must be set explicitly when using existingSecret
   # (chart skips auto-configuring them in that mode)
   env:
