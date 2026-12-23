@@ -1,14 +1,18 @@
 ---
 # ==========================================================================
-# CiliumNetworkPolicy: qbittorrent east-west isolation (STARTING BASELINE)
+# CiliumNetworkPolicy: qbittorrent east-west isolation + VPN kill switch
 # ==========================================================================
 #
 # WHAT THIS DOES
 #   qbittorrent runs privileged-ish (NET_ADMIN, WireGuard/gluetun VPN sidecar)
 #   and is the highest-risk workload in the cluster. This policy LIMITS LATERAL
-#   MOVEMENT (east-west, cross-namespace) to/from the qbittorrent pod while
-#   deliberately leaving its INTERNET egress wide open (the VPN sidecar needs
-#   unrestricted outbound to reach the WireGuard endpoint and to torrent).
+#   MOVEMENT (east-west, cross-namespace) to/from the qbittorrent pod, and is
+#   a pod-level VPN KILL SWITCH: the only internet egress allowed is the
+#   WireGuard tunnel itself (UDP 1637). Torrent traffic must go through wg0.
+#   Unlike gluetun's own iptables kill switch, this is enforced by Cilium on
+#   the pod's veth from the first packet, so nothing leaks over eth0 while
+#   gluetun is still starting (on 2026-12-19 qbittorrent learned the home
+#   WAN IP over eth0 before gluetun's firewall was up).
 #
 # IMPORTANT SEMANTICS
 #   In Cilium, as soon as ANY policy selects an endpoint, that endpoint
@@ -32,6 +36,10 @@ kind: CiliumNetworkPolicy
 metadata:
   name: qbittorrent-isolation
   namespace: media
+  annotations:
+    # Applied before the StatefulSet (wave 0), so a sync that restarts the
+    # pod never starts it without the kill switch in place.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   # ---- Target: the qbittorrent pod (statefulset) -------------------------
   # Uses the app-template v1 selector labels. The VPN sidecar shares the
@@ -92,9 +100,10 @@ spec:
   # EGRESS  (default-deny; only the rules below are allowed)
   # ======================================================================
   egress:
-    # 1) DNS to CoreDNS / kube-dns in kube-system. Required so the VPN
-    #    sidecar can resolve the WireGuard endpoint and torrent trackers,
-    #    and so the app can resolve in-cluster peers it IS allowed to reach.
+    # 1) DNS to CoreDNS / kube-dns in kube-system. The pod is dnsPolicy
+    #    ClusterFirst, so qbittorrent resolves tracker hostnames here.
+    #    gluetun does NOT need it: the WireGuard endpoint is an IP from its
+    #    built-in server list, and its own resolver (1.1.1.1) runs in the tunnel.
     #    L4 ONLY: this cluster has no Cilium L7 proxy, so an L7 `rules: dns:`
     #    block makes the WHOLE policy Invalid + UNENFORCED (it silently was for
     #    ~118d). The ingress/egress identity+entity rules still do the isolation.
@@ -109,15 +118,23 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # 2) INTERNET / outside-cluster egress.
+    # 2) VPN KILL SWITCH: the ONLY internet egress is the WireGuard tunnel.
     #    "world" is the Cilium reserved entity for everything OUTSIDE the
-    #    cluster (any IP not known to be a cluster pod/node/service). This is
-    #    the clean way to say "you may reach the internet (VPN, trackers,
-    #    peers) but you may NOT reach other pods/namespaces in the cluster".
-    #    No toPorts -> all ports/protocols to the outside world (WireGuard
-    #    UDP, HTTPS, arbitrary bittorrent peer ports, etc.).
+    #    cluster. Peers, trackers, DHT and HTTP all have to go through wg0,
+    #    which leaves eth0 as UDP to the AirVPN endpoint on port 1637
+    #    (gluetun's AirVPN default; WIREGUARD_ENDPOINT_PORT is not set).
+    #    Anything sent straight out of eth0 to any other port is DROPPED.
+    #    Not pinned to one IP: gluetun picks a random AirVPN Netherlands
+    #    server on every (re)connect (it used 213.152.162.103, .161.248 and
+    #    .162.180 between 2026-12-19 and 12-20), so a toCIDR on one endpoint
+    #    would break the VPN at its next reconnect.
+    #    If you change the AirVPN port (or provider), change it here too.
     - toEntities:
         - world
+      toPorts:
+        - ports:
+            - port: "1637"
+              protocol: UDP
 
     # yamllint disable rule:comments-indentation
     # NOTE: we intentionally do NOT add toEntities: [cluster] or any
