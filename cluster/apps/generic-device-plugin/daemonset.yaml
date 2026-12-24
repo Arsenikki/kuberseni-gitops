@@ -41,12 +41,13 @@ spec:
           securityContext:
             privileged: true
           resources:
+            # 7d max 17-19Mi on every node vs 20Mi limit -> OOMKills (2026-12-19 audit)
             requests:
               cpu: 50m
-              memory: 10Mi
+              memory: 32Mi
             limits:
               cpu: 50m
-              memory: 20Mi
+              memory: 64Mi
           volumeMounts:
             - name: device-plugin
               mountPath: /var/lib/kubelet/device-plugins

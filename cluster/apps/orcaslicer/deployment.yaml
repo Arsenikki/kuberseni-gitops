@@ -67,7 +67,7 @@ spec:
               memory: 1Gi
             limits:
               cpu: "4"
-              memory: 6Gi          # must cover OrcaSlicer + the 1Gi RAM-backed /dev/shm
+              memory: 2Gi          # must cover OrcaSlicer + the 1Gi RAM-backed /dev/shm; 7d max 1068Mi (2026-12-19 audit), was 6Gi
           volumeMounts:
             - { name: config, mountPath: /config }
             - { name: dshm, mountPath: /dev/shm }

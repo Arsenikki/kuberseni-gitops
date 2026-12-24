@@ -22,7 +22,9 @@ providers:
       enabled: true
 
 log:
-  level: DEBUG
+  # INFO, not DEBUG: DEBUG was ~443 MiB/day = 43% of all Loki ingest (2026-12-19 audit).
+  # Access logs below are unaffected.
+  level: INFO
 
 accessLog:
   enabled: true

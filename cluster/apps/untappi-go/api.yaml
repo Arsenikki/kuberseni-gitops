@@ -81,7 +81,8 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              # 7d max 16Mi (2026-12-19 audit); was 128Mi
+              memory: 32Mi
             limits:
               cpu: 500m
               memory: 512Mi

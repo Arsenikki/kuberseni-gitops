@@ -43,12 +43,13 @@ spec:
           image: ghcr.io/resmoio/kubernetes-event-exporter:v1.7
           args:
             - -conf=/etc/event-exporter-rendered/config.yaml
+          # 7d max 106Mi vs 128Mi limit (2026-12-19 audit)
           resources:
             requests:
               cpu: 20m
-              memory: 32Mi
+              memory: 160Mi
             limits:
-              memory: 128Mi
+              memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
