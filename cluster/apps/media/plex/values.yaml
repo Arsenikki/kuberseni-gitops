@@ -39,10 +39,12 @@ persistence:
   config:
     enabled: true
     existingClaim: plex-config
+  # Plex only reads the library; read-only so it cannot delete media.
   media:
     enabled: true
     mountPath: /data
     existingClaim: media-pvc
+    readOnly: true
   transcode:
     enabled: true
     type: emptyDir
