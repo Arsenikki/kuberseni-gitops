@@ -97,7 +97,7 @@ spec:
               # pinned mc tag 404s and every run since 2026-10-12 sat in
               # ImagePullBackOff (Forbid concurrency → no new runs either). rclone is
               # already the offsite job's tool; the S3 remote is configured via env.
-              image: rclone/rclone:1.75.2
+              image: rclone/rclone:1.76.1
               command: ["/bin/sh", "-eu", "-c"]
               args:
                 - |
