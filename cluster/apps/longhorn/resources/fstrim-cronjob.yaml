@@ -55,7 +55,7 @@ spec:
                   topologyKey: kubernetes.io/hostname
           containers:
             - name: fstrim
-              image: python:3.12-slim
+              image: python:3.15-slim
               command:
                 - python3
                 - -c
