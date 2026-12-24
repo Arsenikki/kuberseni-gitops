@@ -19,6 +19,22 @@ description: >-
   Critical homelab infrastructure (e.g. Authentik SSO) that must keep running
   and may preempt lower-priority workloads under node pressure.
 ---
+# Middle tier between critical and the default (0). PriorityClass does not
+# change the kernel OOM order (that is QoS / request ratio), but it decides the
+# kubelet's eviction order under memory pressure (soft eviction, see
+# infra/talos/*/ evictionSoft) and who may preempt whom when scheduling.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: kuberseni-important
+value: 100000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: >-
+  Useful homelab services (alerting, metrics/log collection, secondary home
+  automation bridges) that should outlive default and low-tier workloads but
+  yield to kuberseni-critical under node pressure.
+---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:

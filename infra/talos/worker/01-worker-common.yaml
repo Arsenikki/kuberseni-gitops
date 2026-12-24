@@ -18,3 +18,25 @@ machine:
       # podCIDR is a /24 (254 IPs; hostNetwork pods use none), so 200 still
       # leaves IP headroom. Workers only: control planes are far below 110.
       maxPods: 200
+      # Memory eviction: give the kubelet room to evict by priority before the
+      # kernel OOM killer acts. The kubelet default (hard memory.available<100Mi)
+      # lets the kernel OOM-kill first, and the kernel ranks by QoS / request
+      # ratio, not PriorityClass, so zigbee2mqtt/mosquitto/HA could die before
+      # low-value pods. Soft at 1Gi (after 1m) evicts the lowest-priority pods
+      # over their requests first. 7d minimum available: worker-02 1.15 GiB,
+      # worker-01 5.4 GiB (2026-12-20 audit).
+      # evictionHard REPLACES the kubelet defaults, so the default disk
+      # thresholds are restated here (imagefs.available 15% is the one the image
+      # GC thresholds above are tuned against).
+      # The hard threshold is subtracted from allocatable (100Mi -> 500Mi).
+      evictionSoft:
+        memory.available: 1Gi
+      evictionSoftGracePeriod:
+        memory.available: 1m
+      evictionHard:
+        memory.available: 500Mi
+        nodefs.available: 10%
+        nodefs.inodesFree: 5%
+        imagefs.available: 15%
+        imagefs.inodesFree: 5%
+      evictionMaxPodGracePeriod: 60
