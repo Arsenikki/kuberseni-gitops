@@ -1,0 +1,197 @@
+---
+name: Update auto-merge branches
+# A poor man's merge queue. main requires up-to-date branches (strict) and a
+# personal-account repo gets no GitHub merge queue, so after every merge each other
+# PR with auto-merge armed sits BEHIND until someone clicks "Update branch". This
+# clicks it: every open, same-repo, non-draft PR into main whose auto-merge a PERSON
+# armed and that is behind main gets main merged into it (PUT pulls/{n}/update-branch,
+# merge only, pinned to the head it saw). "yaml" and "Render ArgoCD diff" re-run on
+# the new head and GitHub's auto-merge finishes the job.
+#
+# The push must come from a GitHub App: a push made with GITHUB_TOKEN starts no
+# pull_request runs (they wait for a manual approval), so the required checks would
+# never report. The token comes from the Renovate CE App (renovate-casa-homelab),
+# whose key sits in the `branch-updater` environment, which only main may use: no PR
+# branch's copy of a workflow can read it. Renovate's identity keeps its PRs healthy:
+# the update merge has Renovate's author and GitHub's committer, so Renovate doesn't
+# see the branch as edited, and Jeeves' provenance check accepts a Renovate push on a
+# Renovate PR. (Swapping in a dedicated App needs its bot email in Renovate's
+# gitIgnoredAuthors, or Renovate stops updating the PRs it touched.)
+#
+# Skipped on purpose: PRs whose auto-merge a bot armed. Jeeves (paseo-homelab) pins
+# its merge to the head it reviewed, disarms it if the head moves and updates its own
+# PRs; Renovate rebases the PRs it arms itself (rebaseWhen behind-base-branch).
+# Known side effects: a Jeeves PR a person armed fails Jeeves' provenance after an
+# update (a Renovate push on a non-Renovate PR), so Jeeves hands it to a human while
+# GitHub merges it anyway; squash commits gain "Co-authored-by: renovate-casa-homelab[bot]".
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+  # Arming auto-merge on a PR that is already behind. This runs the PR's copy of the
+  # file, so it gets no key: job `kick` only asks main's copy to run.
+  pull_request:
+    branches: [main]
+    types: [auto_merge_enabled]
+  # Fallback for missed events, e.g. a PR armed on a branch older than this file.
+  schedule:
+    - cron: '23,53 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list the PRs that would be updated
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  kick:
+    name: Queue an update
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Its own group, so a kick never takes the place of a waiting sweep.
+    concurrency:
+      group: update-auto-merge-branches-kick-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      actions: write # dispatch this workflow on main
+    steps:
+      # A workflow_dispatch made with GITHUB_TOKEN always starts a run.
+      - name: Run the updater on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run update-branches.yaml --ref main
+
+  update:
+    name: Update behind branches
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Merges come in bursts: one sweep runs and one waits (it rescans against the
+    # newest main). A running sweep is never cancelled halfway.
+    concurrency:
+      group: update-auto-merge-branches
+      cancel-in-progress: false
+    # Holds the App key; its branch policy admits only refs/heads/main.
+    environment:
+      name: branch-updater
+      deployment: false
+    permissions:
+      contents: read # compare PR heads with main
+      pull-requests: read # list open PRs and who armed their auto-merge
+    steps:
+      # Read-only, with GITHUB_TOKEN: the App key is only used when there is work.
+      - name: Find PRs to update
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CLIENT_ID: ${{ vars.BRANCH_UPDATER_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.BRANCH_UPDATER_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016 # $owner etc. are GraphQL variables, not shell
+          query='query($owner: String!, $name: String!, $endCursor: String) {
+            repository(owner: $owner, name: $name) {
+              pullRequests(states: OPEN, baseRefName: "main", first: 100, after: $endCursor) {
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  number isDraft isCrossRepository headRefOid
+                  autoMergeRequest { enabledBy { __typename login } }
+                }
+              }
+            }
+          }'
+          # Open, same-repo, non-draft PRs into main with auto-merge armed, as
+          # "number <TAB> head SHA <TAB> armed-by type <TAB> armed-by login". Nothing
+          # a PR author controls (title, branch name) is read.
+          gh api graphql --paginate -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -f query="$query" \
+            --jq '.data.repository.pullRequests.nodes[]
+                  | select(.autoMergeRequest != null and (.isDraft | not) and (.isCrossRepository | not))
+                  | [.number, .headRefOid,
+                     (.autoMergeRequest.enabledBy.__typename // "unknown"),
+                     (.autoMergeRequest.enabledBy.login // "unknown")]
+                  | @tsv' > "$RUNNER_TEMP/armed.tsv"
+
+          todo="$RUNNER_TEMP/to-update.tsv"
+          : > "$todo"
+          while IFS=$'\t' read -r pr sha by_type by; do
+            if [[ ! "$pr" =~ ^[0-9]+$ || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::warning::Skipped a malformed row from the PR list"
+              continue
+            fi
+            if [[ "$by_type" != User ]]; then
+              echo "#$pr: auto-merge armed by $by ($by_type), which updates its own PRs: skipped"
+              continue
+            fi
+            # mergeStateStatus is computed lazily and is stale right after a push to
+            # main; compare answers synchronously.
+            if ! behind=$(gh api "repos/$GH_REPO/compare/main...$sha?per_page=1" --jq .behind_by) \
+              || [[ ! "$behind" =~ ^[0-9]+$ ]]; then
+              echo "::warning::#$pr: could not compare its head with main"
+              continue
+            fi
+            if (( behind == 0 )); then
+              echo "#$pr: up to date"
+              continue
+            fi
+            echo "#$pr: $behind commit(s) behind main, auto-merge armed by $by: to update"
+            printf '%s\t%s\n' "$pr" "$sha" >> "$todo"
+          done < "$RUNNER_TEMP/armed.tsv"
+
+          count=$(wc -l < "$todo")
+          if (( count == 0 )); then
+            echo "Nothing to update."
+          elif [[ "$DRY_RUN" == true ]]; then
+            echo "Dry run: $count PR(s) left as they are."
+          elif [[ -z "$CLIENT_ID" || "$HAS_KEY" != true ]]; then
+            echo "::warning::$count PR(s) are behind, but the branch-updater environment lacks the BRANCH_UPDATER_CLIENT_ID variable or the BRANCH_UPDATER_PRIVATE_KEY secret"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint an App token
+        id: app
+        if: steps.find.outputs.go == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BRANCH_UPDATER_CLIENT_ID }}
+          private-key: ${{ secrets.BRANCH_UPDATER_PRIVATE_KEY }}
+          # This repo only (the default) and only what update-branch needs. Workflows:
+          # GitHub refuses an App's merge that brings in changed workflow files
+          # without it, and Renovate bumps .github/workflows every few days.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Update branches
+        if: steps.find.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          denied=0
+          while IFS=$'\t' read -r pr sha; do
+            # Merges main into the branch (this endpoint never rebases: pushed PR
+            # history stays as it is). expected_head_sha leaves the PR alone if anyone
+            # pushed since the scan.
+            if err=$(gh api -X PUT "repos/$GH_REPO/pulls/$pr/update-branch" \
+                -f expected_head_sha="$sha" --silent 2>&1); then
+              echo "#$pr: update queued"
+            else
+              # 422: merge conflict, the head moved, or nothing to merge. 401/403: the
+              # App or token lacks a permission, which won't fix itself.
+              echo "::warning::#$pr not updated: ${err//[$'\r\n']/ }"
+              if [[ "$err" == *"(HTTP 401)"* || "$err" == *"(HTTP 403)"* ]]; then
+                denied=1
+              fi
+            fi
+          done < "$RUNNER_TEMP/to-update.tsv"
+          if (( denied )); then
+            echo "::error::GitHub refused an update for lack of permission; check the App's Contents, Pull requests and Workflows permissions"
+            exit 1
+          fi
