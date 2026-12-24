@@ -12,7 +12,7 @@ global:
   # the next minor (2026.8), otherwise it holds the app back on 2026.5.
   image:
     repository: ghcr.io/goauthentik/server
-    tag: "2026.5.10"
+    tag: "2026.11.1"
   # Non-secret PostgreSQL connection params must be set explicitly when using existingSecret
   # (chart skips auto-configuring them in that mode)
   env:
