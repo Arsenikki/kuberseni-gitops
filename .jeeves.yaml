@@ -14,15 +14,17 @@ verify:
 # These always need a human merge, whatever the advisor says (enforced by the autonomy
 # gate). The router (infra/nixos) carries every LAN/WAN/VPN packet, and scripts/deploy.sh
 # deploys only PRs merged by the owner, so an agent-merged router change would just sit
-# undeployable. .sops.yaml decides who can decrypt secrets. The NixOS workflow is the
-# router's test gate. The branch updater holds an App key that can push to every PR
-# branch. And this file can't loosen its own rules.
+# undeployable. .sops.yaml decides who can decrypt secrets. Workflows: nixos.yaml is
+# the router's test gate, and the branch-updater environment holds an App key that
+# can push to every PR branch. GitHub can't limit an environment's secrets to one
+# workflow file, so any workflow on main could name it and read the key. (Renovate's
+# routine action bumps are unaffected: Renovate merges those itself.) And this file
+# can't loosen its own rules.
 no_automerge_paths:
   - ".jeeves.yaml"
   - ".sops.yaml"
   - "infra/nixos/**"
-  - ".github/workflows/nixos.yaml"
-  - ".github/workflows/update-branches.yaml"
+  - ".github/workflows/**"
 # Shown to Jeeves' review advisor (jeeves#285). It narrows what "deploys on merge"
 # means here; Jeeves' guardrails, majors, CRDs, storage, networking and auth are
 # still flagged regardless.

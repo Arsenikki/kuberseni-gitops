@@ -10,20 +10,27 @@ name: Update auto-merge branches
 #
 # The push must come from a GitHub App: a push made with GITHUB_TOKEN starts no
 # pull_request runs (they wait for a manual approval), so the required checks would
-# never report. The token comes from the Renovate CE App (renovate-casa-homelab),
-# whose key sits in the `branch-updater` environment, which only main may use: no PR
-# branch's copy of a workflow can read it. Renovate's identity keeps its PRs healthy:
-# the update merge has Renovate's author and GitHub's committer, so Renovate doesn't
-# see the branch as edited, and Jeeves' provenance check accepts a Renovate push on a
-# Renovate PR. (Swapping in a dedicated App needs its bot email in Renovate's
-# gitIgnoredAuthors, or Renovate stops updating the PRs it touched.)
+# never report. The token comes from a dedicated App, kuberseni-branch-updater,
+# installed on this repo only (Contents, Pull requests, Workflows: write; no webhook).
+# Not Renovate's or Jeeves' App: their keys reach other, private repos, and Jeeves
+# trusts pushes by either. Its key sits in the `branch-updater` environment, which
+# only main may use, so no PR branch's copy of a workflow can read it. Any workflow ON
+# main could, though (GitHub can't limit an environment to one workflow file), so
+# .jeeves.yaml holds every .github/workflows change for a human merge, and Renovate
+# never merges its own bumps of the actions in this file.
 #
 # Skipped on purpose: PRs whose auto-merge a bot armed. Jeeves (paseo-homelab) pins
 # its merge to the head it reviewed, disarms it if the head moves and updates its own
 # PRs; Renovate rebases the PRs it arms itself (rebaseWhen behind-base-branch).
-# Known side effects: a Jeeves PR a person armed fails Jeeves' provenance after an
-# update (a Renovate push on a non-Renovate PR), so Jeeves hands it to a human while
-# GitHub merges it anyway; squash commits gain "Co-authored-by: renovate-casa-homelab[bot]".
+# Known side effects of updating a PR a person armed:
+# - Renovate PRs: the merge's author is this App, which .github/renovate.json5 lists
+#   in gitIgnoredAuthors, so Renovate still sees the branch as its own.
+# - Jeeves' provenance check fails (a push by neither Renovate nor Jeeves), so Jeeves
+#   hands the PR to a human; GitHub still auto-merges it, as the person asked.
+# - Squash commits gain "Co-authored-by: kuberseni-branch-updater[bot]".
+# - update-branch is asynchronous: a sweep that starts before the previous sweep's
+#   merges land may send a stale head and be refused. The PR then waits for the next
+#   push to main or the next scheduled run (at most 30 minutes).
 on: # yamllint disable-line rule:truthy
   push:
     branches: [main]
