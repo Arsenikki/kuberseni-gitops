@@ -57,6 +57,13 @@
   // Credit Renovate's work on Arsenikki's contribution graph: the trailer survives the
   // squash merge, and GitHub counts co-authors as contributors.
   "commitBody": "Co-authored-by: Arsenikki <42617129+Arsenikki@users.noreply.github.com>",
+  // .github/workflows/update-branches.yaml merges main into PRs with auto-merge armed,
+  // as the kuberseni-branch-updater App. That merge adds no code, so it must not make
+  // Renovate treat its branch as edited by someone else (and stop updating it). A regex
+  // because the bot's numeric id is only known once the App exists.
+  "gitIgnoredAuthors": [
+    "/^(\\d+\\+)?kuberseni-branch-updater\\[bot\\]@users\\.noreply\\.github\\.com$/"
+  ],
   // package rules
   "packageRules": [
     // philips-bridge pins aioairctrl==0.3.1 and paho-mqtt<2, which break on
@@ -104,6 +111,18 @@
       "rebaseWhen": "behind-base-branch",
       "pinDigests": true,
       "matchUpdateTypes": ["minor", "patch", "digest"]
+    },
+    // update-branches.yaml hands its action the branch-updater App's private key. A
+    // re-pointed tag (tj-actions/changed-files, 2025) arrives as a digest update with
+    // no release-age wait, and the SHA pin only helps if a person looks at the bump.
+    // .jeeves.yaml's no_automerge_paths then keeps Jeeves from merging it either.
+    {
+      "description": ["update-branches.yaml gets an App private key: a human merges its action bumps"],
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/update-branches.yaml"],
+      "automerge": false,
+      // Not merged by Renovate, so the repo default applies: rebase only on conflict.
+      "rebaseWhen": "conflicted"
     },
     // stability buffer — avoid landing a bad release on Saturday morning
     {
