@@ -59,7 +59,14 @@ spec:
 # so losing both, or a bad write replicated to both, lost the data. Backups land on
 # the nas ZFS pool (see defaultBackupStore in ../values.yaml). The first run is a full
 # copy (a few tens of GB); later runs are incremental. 02:00 stays clear of the Sunday
-# 03:00 node fstrim and the 04:00/04:30 jobs above. Keeps 7 daily backups per volume.
+# 03:00 node fstrim and the 04:00/04:30 jobs above.
+#
+# retain: 30 daily backups per volume (was 7 until 2026-12). With 7, a problem noticed more
+# than a week late (e.g. during a multi-week absence) had already outlived its last good
+# backup. Cost measured 2026-12-23: ~2.9-3.4 GiB/day of new lz4 data across all 47 volumes,
+# so the 23 extra dailies hold at most ~65-80 GiB more on the NFS target. retain only counts
+# backups on the target: auto-cleanup-recurring-job-backup-snapshot=true keeps 1 local
+# backup snapshot per volume, so the Longhorn data disks are unaffected.
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
@@ -71,4 +78,4 @@ spec:
   groups:
     - default
   concurrency: 1
-  retain: 7
+  retain: 30
