@@ -231,6 +231,23 @@ spec:
             severity: warning
           annotations:
             summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} is unschedulable (less than 25% free): replicas can't be placed or rebuilt there"
+        # Early warning for the alert above: the last 24h trend puts the Longhorn data
+        # disk under Longhorn's 25% minimal-available within 3 days. worker-02's disk
+        # can't grow and crept down to that line on 2026-12-19 (snapshot ratchet + churn)
+        # with no warning before it went unschedulable. Aggregated by instance/mountpoint
+        # via a subquery so a node-exporter pod restart (new `pod` label) doesn't cut the
+        # 24h window short. Free space has a daily sawtooth (02:00 backup snapshots,
+        # 04:00 trim), hence the 1h `for`.
+        - alert: LonghornDataDiskFillingUp
+          expr: |
+            predict_linear(max by (instance, mountpoint) (node_filesystem_avail_bytes{mountpoint="/var/mnt/longhorn-data"})[24h:5m], 3 * 86400)
+              / on (instance, mountpoint) max by (instance, mountpoint) (node_filesystem_size_bytes{mountpoint="/var/mnt/longhorn-data"})
+              < 0.25
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn data disk on {{ $labels.instance }} is forecast below 25% free (Longhorn's unschedulable line) within 3 days, at the last 24h's rate"
         - alert: LonghornNodeStorageAlmostFull
           expr: |
             max by (node) (longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes) > 0.85
