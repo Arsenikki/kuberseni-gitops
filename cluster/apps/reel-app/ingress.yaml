@@ -1,0 +1,29 @@
+---
+# Public so the app works from a phone anywhere; access is Google sign-in limited to
+# REELAPP_ALLOWED_EMAILS (and the OAuth client's test users).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: reel-app
+  namespace: reel-app
+  annotations:
+    kubernetes.io/tls-acme: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    external-dns/is-public: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: reels.arsenikki.casa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: reel-app
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - reels.arsenikki.casa
+      secretName: reel-app-tls
