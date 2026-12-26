@@ -1,0 +1,92 @@
+---
+# Picked media (a trip is a few GB), renders and the SQLite DB.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reel-app-data
+  namespace: reel-app
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 60Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reel-app
+  namespace: reel-app
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # RWO volume and an in-process job queue: never two pods
+  selector:
+    matchLabels:
+      app: reel-app
+  template:
+    metadata:
+      labels:
+        app: reel-app
+    spec:
+      imagePullSecrets:
+        - name: ghcr-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      priorityClassName: kuberseni-low
+      containers:
+        - name: reel-app
+          image: ghcr.io/arsenikki/reel-app:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: REELAPP_BASE_URL
+              value: https://reels.arsenikki.casa
+            - name: REELAPP_RENDER_WORKERS
+              value: "2"
+          envFrom:
+            - secretRef:
+                name: reel-app-secrets
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 15
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            # Idle it is a small Python app; rendering runs ffmpeg (2 clips at a time, HDR
+            # tone mapping of 4K sources), which wants CPU and ~1 GiB.
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: reel-app-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reel-app
+  namespace: reel-app
+spec:
+  type: ClusterIP
+  selector:
+    app: reel-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
