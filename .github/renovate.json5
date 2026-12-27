@@ -189,7 +189,8 @@
         "ghcr.io/arsenikki/resepti",
         "ghcr.io/arsenikki/coachi",
         "ghcr.io/arsenikki/coachi-*",
-        "ghcr.io/arsenikki/paseo-homelab"
+        "ghcr.io/arsenikki/paseo-homelab",
+        "ghcr.io/arsenikki/reel-app"
       ],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-(?<build>\\d+))?$",
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
@@ -238,6 +239,15 @@
       // Our images carry no org.opencontainers.image.source label, so Renovate
       // can't find the repo; this points it there for the release notes.
       "sourceUrl": "https://github.com/Arsenikki/paseo-homelab"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/arsenikki/reel-app"],
+      "groupName": "reels-app",
+      "addLabels": ["own-app/reels-app"],
+      // Our images carry no org.opencontainers.image.source label, so Renovate
+      // can't find the repo; this points it there for the release notes.
+      "sourceUrl": "https://github.com/Arsenikki/reel-app"
     },
     // linuxserver images tag as vX.Y.Z-lsNN. Docker versioning reads "-lsNN" as a
     // compatibility suffix that must match exactly, so the image would never be bumped.
