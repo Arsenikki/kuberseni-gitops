@@ -22,4 +22,4 @@ a photo grid, download it or save it back to Google Photos. https://reels.arseni
 - Data (picked originals, renders, SQLite) is on the 60Gi Longhorn volume; a trip is a few
   GB. Deleting a reel in the app deletes its files; unused cached clips go after 30 days.
 - Refresh tokens of OAuth apps in testing mode expire after 7 days: sign in again weekly.
-- Bump the image by hand until Renovate tracks `ghcr.io/arsenikki/reel-app`.
+- Renovate tracks `ghcr.io/arsenikki/reel-app` (label `own-app/reel-app`, manual merge = deploy).
