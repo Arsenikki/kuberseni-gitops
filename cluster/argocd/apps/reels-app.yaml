@@ -1,10 +1,10 @@
 ---
-# reel-app: turns a Google Photos selection into an Instagram Reel (Gemini picks the
+# reels-app: turns a Google Photos selection into an Instagram Reel (Gemini picks the
 # clips, ffmpeg renders, a photo grid edits). Source: https://github.com/Arsenikki/reel-app
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: reel-app
+  name: reels-app
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "5"
@@ -15,10 +15,10 @@ spec:
   source:
     repoURL: https://github.com/Arsenikki/kuberseni-gitops
     targetRevision: main
-    path: cluster/apps/reel-app
+    path: cluster/apps/reels-app
   destination:
     server: https://kubernetes.default.svc
-    namespace: reel-app
+    namespace: reels-app
   syncPolicy:
     automated:
       prune: true

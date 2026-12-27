@@ -243,8 +243,8 @@
     {
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/arsenikki/reel-app"],
-      "groupName": "reel-app",
-      "addLabels": ["own-app/reel-app"],
+      "groupName": "reels-app",
+      "addLabels": ["own-app/reels-app"],
       // Our images carry no org.opencontainers.image.source label, so Renovate
       // can't find the repo; this points it there for the release notes.
       "sourceUrl": "https://github.com/Arsenikki/reel-app"

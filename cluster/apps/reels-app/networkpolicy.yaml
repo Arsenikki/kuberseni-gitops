@@ -4,11 +4,11 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: reel-app
-  namespace: reel-app
+  name: reels-app
+  namespace: reels-app
 spec:
   podSelector:
-    matchLabels: { app: reel-app }
+    matchLabels: { app: reels-app }
   policyTypes: [Egress, Ingress]
   egress:
     - to: []

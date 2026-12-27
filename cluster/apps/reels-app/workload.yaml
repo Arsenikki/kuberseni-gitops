@@ -3,8 +3,8 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: reel-app-data
-  namespace: reel-app
+  name: reels-app-data
+  namespace: reels-app
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: longhorn
@@ -15,19 +15,19 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: reel-app
-  namespace: reel-app
+  name: reels-app
+  namespace: reels-app
 spec:
   replicas: 1
   strategy:
     type: Recreate # RWO volume and an in-process job queue: never two pods
   selector:
     matchLabels:
-      app: reel-app
+      app: reels-app
   template:
     metadata:
       labels:
-        app: reel-app
+        app: reels-app
     spec:
       imagePullSecrets:
         - name: ghcr-credentials
@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       priorityClassName: kuberseni-low
       containers:
-        - name: reel-app
+        - name: reels-app
           image: ghcr.io/arsenikki/reel-app:1.0.0
           securityContext:
             allowPrivilegeEscalation: false
@@ -54,7 +54,7 @@ spec:
               value: "2"
           envFrom:
             - secretRef:
-                name: reel-app-secrets
+                name: reels-app-secrets
           ports:
             - name: http
               containerPort: 8000
@@ -75,17 +75,17 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: reel-app-data
+            claimName: reels-app-data
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: reel-app
-  namespace: reel-app
+  name: reels-app
+  namespace: reels-app
 spec:
   type: ClusterIP
   selector:
-    app: reel-app
+    app: reels-app
   ports:
     - name: http
       port: 80

@@ -4,8 +4,8 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: reel-app
-  namespace: reel-app
+  name: reels-app
+  namespace: reels-app
   annotations:
     kubernetes.io/tls-acme: "true"
     cert-manager.io/cluster-issuer: letsencrypt-prod
@@ -20,10 +20,10 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: reel-app
+                name: reels-app
                 port:
                   number: 80
   tls:
     - hosts:
         - reels.arsenikki.casa
-      secretName: reel-app-tls
+      secretName: reels-app-tls
