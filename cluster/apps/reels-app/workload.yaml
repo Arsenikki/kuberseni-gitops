@@ -42,7 +42,7 @@ spec:
       priorityClassName: kuberseni-low
       containers:
         - name: reels-app
-          image: ghcr.io/arsenikki/reel-app:1.5.2
+          image: ghcr.io/arsenikki/reel-app:1.6.0
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
