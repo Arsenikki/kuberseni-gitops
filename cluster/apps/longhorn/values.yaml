@@ -2,6 +2,18 @@
 preUpgradeChecker:
   jobEnabled: false
 
+networkPolicies:
+  # Longhorn 1.12.1+ enables restrictInternalTraffic by default, isolating
+  # longhorn-manager:9500 to internal Longhorn pods unless metricsScrapeSources is set.
+  # Allow Alloy (monitoring/alloy-metrics) to scrape longhorn-backend:9500.
+  metricsScrapeSources:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy-metrics
+
 persistence:
   defaultClassReplicaCount: 2
 
