@@ -1,0 +1,83 @@
+---
+# Virtual Hive thermostat: makes the Hive SLR2d receiver obey Zigbee2MQTT/HA
+# without a real Hive thermostat. Drives the old Sonoff ZBBridge (EFR32, custom
+# Computime-OUI EUI64 00:1e:5e:09:fe:5c:00:01, Tasmota TCP serial bridge on
+# 192.168.1.108:8888) with bellows; the ZBBridge is a router in the Z2M network
+# (hive_thermostat_virtual) that the receiver binds to as its thermostat.
+# Write-up: Arsenikki/codex home-automation/hive/README.md
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hive-vthermo
+  namespace: home-automation
+  labels:
+    app.kubernetes.io/name: hive-vthermo
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  # The Tasmota TCP bridge serves a single client: never run two copies.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hive-vthermo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hive-vthermo
+    spec:
+      # Needs LAN access to the ZBBridge (192.168.1.108), like home-assistant.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: vthermo
+          # Same image as home-assistant: ships the bellows (1.3.0) and paho-mqtt
+          # versions this script was tested with.
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "-u", "/app/hive_vthermo.py"]
+          env:
+            - name: NCP
+              value: socket://192.168.1.108:8888
+            - name: CHANNEL
+              value: "11"
+            - name: PAN
+              value: "0xF1CA"
+            - name: EXT_PAN
+              value: 5d6133d0ef5e2964
+            - name: REPORT_INTERVAL
+              value: "120"
+            # Keep repeating the last temperature through short Z2M/MQTT outages.
+            # The receiver stops heating ~6-9 min after its thermostat goes
+            # silent (tested 2026-12-19), so going quiet is the fail-safe.
+            - name: STALE_AFTER
+              value: "7200"
+            - name: MQTT_HOST
+              value: mosquitto.home-automation.svc.cluster.local
+            - name: TEMP_TOPIC
+              value: zigbee2mqtt/living_room_temp_sensor
+            - name: MQTT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mosquitto-credentials
+                  key: HOMEASSISTANT_USERNAME
+            - name: MQTT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: mosquitto-credentials
+                  key: HOMEASSISTANT_PASSWORD
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: script
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: hive-vthermo-script
