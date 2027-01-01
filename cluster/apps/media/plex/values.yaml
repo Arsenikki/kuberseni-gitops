@@ -46,6 +46,9 @@ persistence:
   transcode:
     enabled: true
     type: emptyDir
+    # Cap the node-disk transcode dir so a runaway transcode can't fill
+    # worker-01's /var (kubelet evicts the pod instead).
+    sizeLimit: 20Gi
 
 podSecurityContext:
   runAsUser: 568
@@ -62,10 +65,11 @@ resources:
     # the node's spare CPU; was 2, which reserved more than it ever used.
     cpu: 1
     # ~70 MiB idle (2026-11-21), 490 MiB peak over 14d. Transcoding is on the iGPU
-    # with an on-disk transcode dir; the 8 GiB limit covers bursts.
+    # with an on-disk transcode dir; the limit covers bursts.
     memory: 512Mi
   limits:
-    memory: 8192Mi
+    # 8192Mi -> 3Gi: 7d max 1408Mi incl. transcodes (2026-12-19 audit)
+    memory: 3Gi
     # Intel Iris Xe iGPU (worker-01 passthrough) for hardware transcoding.
     # Also pins Plex to worker-01 via resource availability.
     gpu.intel.com/i915: 1

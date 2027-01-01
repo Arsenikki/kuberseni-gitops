@@ -47,12 +47,14 @@ persistence:
     mountPath: /data
     existingClaim: media-pvc
 
+# 7d max 184Mi vs 256M (244Mi) limit (2026-12-19 audit).
+# 270M ~= 257Mi, 540M ~= 515Mi.
 resources:
   requests:
     cpu: 10m
-    memory: 64M
+    memory: 270M
   limits:
-    memory: 256M
+    memory: 540M
 
 # Tier: see cluster/apps/priority-classes/priority-classes.yaml
 priorityClassName: kuberseni-low

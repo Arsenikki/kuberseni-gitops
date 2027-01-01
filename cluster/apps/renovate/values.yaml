@@ -26,8 +26,10 @@ renovate:
   # also bumps the agy-acp-muzzle pin (version + SHA256) in its Dockerfile.
   mendRnvAutoDiscoverFilter: "Arsenikki/kuberseni-gitops,Arsenikki/paseo-homelab,Arsenikki/jeeves,Arsenikki/digests,Arsenikki/resepti,Arsenikki/coachi,Arsenikki/agy-acp-muzzle,Arsenikki/send-it"
   mendRnvSyncOnStartup: "true"
-  # Hourly full scan (CE default) — matches the hosted app's cadence.
-  mendRnvCronJobSchedulerAll: "0 * * * *"
+  # Full scan every 4 hours (CE default is hourly). Hourly full scans of 8 repos
+  # peaked at 1.66 GiB RAM in ~5% of minutes (2026-12-19 audit); owner is away
+  # and autoMerge is paused, so hourly cadence buys nothing right now.
+  mendRnvCronJobSchedulerAll: "0 */4 * * *"
   mendRnvSqliteFilePath: "/tmp/renovate/renovate-ce.sqlite"
   # The package cache (cacache under /tmp/renovate/cache) never deletes replaced
   # entries, so on this persistent 2Gi ext4 PVC (131,072 inodes) it used up every

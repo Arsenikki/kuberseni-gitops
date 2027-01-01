@@ -24,12 +24,13 @@ policy: sync
 provider:
   name: cloudflare
 
+# 7d max 176Mi vs 250Mi limit (2026-12-19 audit)
 resources:
   requests:
     cpu: 10m
-    memory: 100Mi
+    memory: 224Mi
   limits:
-    memory: 250Mi
+    memory: 384Mi
 
 sources: ["crd", "ingress"]
 txtOwnerId: main

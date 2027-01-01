@@ -13,9 +13,10 @@ args:
 
 replicas: 1
 
+# 7d max 101Mi vs 128Mi limit (2026-12-19 audit)
 resources:
   requests:
     cpu: 25m
-    memory: 64Mi
-  limits:
     memory: 128Mi
+  limits:
+    memory: 192Mi

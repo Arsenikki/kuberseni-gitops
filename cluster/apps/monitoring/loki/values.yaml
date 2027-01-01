@@ -55,7 +55,8 @@ singleBinary:
   resources:
     requests:
       cpu: 50m
-      memory: 640Mi
+      # 7d max 513Mi (2026-12-19 audit); was 640Mi. No limit set.
+      memory: 512Mi
   extraEnvFrom:
     - secretRef:
         name: seaweedfs-s3

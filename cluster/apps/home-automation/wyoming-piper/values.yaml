@@ -22,7 +22,8 @@ controllers:
         resources:
           requests:
             cpu: 100m
-            memory: 256Mi
+            # 7d max 119Mi (2026-12-19 audit); was 256Mi
+            memory: 160Mi
           limits:
             memory: 1Gi
 

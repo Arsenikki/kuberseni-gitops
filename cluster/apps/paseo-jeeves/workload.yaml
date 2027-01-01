@@ -217,8 +217,9 @@ spec:
           # prod (3+2+2 agents) + dev (1+1+1) running at once.
           resources:
             # cpu: 14d p99 402m (2026-11-26); memory peak 1.9Gi
+            # memory limit 8Gi -> 4Gi: 7d max 2640Mi (2026-12-19 audit)
             requests: { cpu: 400m, memory: 2Gi }
-            limits: { cpu: "4", memory: 8Gi }
+            limits: { cpu: "4", memory: 4Gi }
         # Token broker (#68): holds the GitHub App private key and mints short-lived
         # installation tokens on a unix socket, so the durable key lives ONLY here.
         - name: token-broker
@@ -261,8 +262,9 @@ spec:
             - { name: workspaces, mountPath: /data/paseo, subPath: data-paseo } # one volume, see the PVC below
             - { name: broker-sock, mountPath: /run/jeeves }
           resources:
-            requests: { cpu: 25m, memory: 32Mi }
-            limits: { cpu: 500m, memory: 128Mi }
+            # 7d max 120Mi vs 128Mi limit (2026-12-19 audit)
+            requests: { cpu: 25m, memory: 160Mi }
+            limits: { cpu: 500m, memory: 256Mi }
       volumes:
         - name: claude-settings
           configMap: { name: jeeves-claude-settings }
