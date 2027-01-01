@@ -164,11 +164,6 @@ data:
           href: https://github.com/Arsenikki/kuberseni-gitops/tree/main/infra/nixos
           description: NixOS router (no web UI; config in git)
           siteMonitor: http://192.168.1.1:9100/metrics
-      - TrueNAS:
-          icon: truenas.png
-          href: https://truenas.arsenikki.casa
-          description: NFS storage
-          siteMonitor: https://truenas.arsenikki.casa
       - Proxmox (router):
           icon: proxmox.png
           href: https://router.proxmox.arsenikki.casa:8006
