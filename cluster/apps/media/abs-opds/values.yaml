@@ -3,7 +3,7 @@ image:
   # NOTE: the image tag has NO leading 'v' — ghcr .../abs-opds:v2.0.5 does NOT
   # exist (404); the git tag is v2.0.5 but the image tag is 2.0.5.
   repository: ghcr.io/vito0912/abs-opds
-  tag: "2.0.5"
+  tag: "2.0.7"
 
 env:
   TZ: Europe/London
