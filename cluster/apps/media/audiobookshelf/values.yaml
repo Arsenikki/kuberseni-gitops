@@ -1,10 +1,15 @@
 ---
 image:
   repository: ghcr.io/advplyr/audiobookshelf
-  tag: 2.36.0
+  tag: 3.0.0
 
 env:
   TZ: Europe/London
+  # v3.0.0 defaults ROUTER_BASE_PATH to /audiobookshelf for both Express and
+  # the new Next.js React client; override to empty so our root Traefik ingress
+  # (audiobookshelf.arsenikki.casa/) and in-cluster clients (abs-opds,
+  # bookbridge) keep working at /.
+  ROUTER_BASE_PATH: ""
   # Listens on :80 by default; leave PORT unset. TZ keeps backup/log stamps sane.
 
 service:

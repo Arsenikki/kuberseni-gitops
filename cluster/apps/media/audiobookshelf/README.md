@@ -9,7 +9,7 @@ the bjw-s `app-template` chart with `values.yaml`.
 
 | File | Resource |
 | --- | --- |
-| `values.yaml` | `app-template` release: Deployment (`ghcr.io/advplyr/audiobookshelf:2.36.0`, 1 replica, `Recreate`) + ClusterIP Service (80) + Traefik Ingress `audiobookshelf.arsenikki.casa` (cert-manager TLS, **no** forward-auth) |
+| `values.yaml` | `app-template` release: Deployment (`ghcr.io/advplyr/audiobookshelf:3.0.0`, 1 replica, `Recreate`) + ClusterIP Service (80) + Traefik Ingress `audiobookshelf.arsenikki.casa` (cert-manager TLS, **no** forward-auth) |
 | `pvc.yaml` | Longhorn PVCs `audiobookshelf-config` (5Gi, SQLite DB) + `audiobookshelf-metadata` (20Gi, covers/backups) |
 
 ## Storage scoping
@@ -36,8 +36,9 @@ built-in accounts. If you want SSO later, wire Authentik as an **OIDC provider**
 2. Add libraries pointing at e.g. `/data/audiobooks` (Audiobook type) and
    `/data/ebooks` (Book type). Uploading ebooks via the web UI works — the mount
    is read-write.
-3. Create an **API token** (Settings → Users → your user → API token) — you'll
-   paste it into BookBridge to let it read your listening position.
+3. Create an **API key** (Settings → API Keys — legacy per-user API tokens were
+   removed in v3.0.0) — you'll paste it into BookBridge to let it read your
+   listening position.
 4. **Reading on the Kindle is NOT via ABS** — ABS has no native OPDS feed
    (`/opds` 404s). Ebook browse/download to KOReader is served by the separate
    **abs-opds** bridge (`../abs-opds/README.md`), and reading-position sync by
