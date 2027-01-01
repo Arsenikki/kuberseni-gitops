@@ -122,7 +122,7 @@ spec:
                   memory: 256Mi
           containers:
             - name: upload
-              image: rclone/rclone:1.75.2
+              image: rclone/rclone:1.76.1
               command: ["/bin/sh", "-eu", "-c"]
               args:
                 - |
