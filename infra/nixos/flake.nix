@@ -31,20 +31,17 @@
 
       nixosConfigurations = {
         gw = mkHost ./hosts/gw;
-        gw-staging = mkHost ./hosts/gw-staging;
       };
 
-      # `nix flake check` builds both hosts and runs the router VM test.
+      # `nix flake check` builds gw and runs the router VM test.
       checks.${system} = {
         router = pkgs.testers.runNixOSTest (import ./tests/router.nix { inherit self; });
         gw = self.nixosConfigurations.gw.config.system.build.toplevel;
-        gw-staging = self.nixosConfigurations.gw-staging.config.system.build.toplevel;
       };
 
       # Proxmox backups (.vma.zst) for the first install: `qmrestore <file> <vmid>`.
       packages.${system} = {
         gw-vma = self.nixosConfigurations.gw.config.system.build.VMA;
-        gw-staging-vma = self.nixosConfigurations.gw-staging.config.system.build.VMA;
       };
     };
 }

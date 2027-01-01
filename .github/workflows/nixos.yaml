@@ -66,7 +66,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.images
         run: |
           nix build --print-build-logs --out-link vma-gw .#gw-vma
-          nix build --print-build-logs --out-link vma-gw-staging .#gw-staging-vma
 
       - name: Upload Proxmox images
         if: github.event_name == 'workflow_dispatch' && inputs.images

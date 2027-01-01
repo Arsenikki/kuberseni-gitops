@@ -3,8 +3,7 @@
 #
 #   infra/nixos/scripts/deploy.sh <host> [rev]      # rev defaults to origin/main
 #
-# gw only takes commits on origin/main. gw-staging takes any pushed commit, so a PR
-# can be tried on it before merge.
+# gw only takes commits on origin/main.
 #
 # Needs only ssh here: the host builds its own closure from GitHub. Steps:
 #   1. `nixos-rebuild build`: fetch and build. Changes nothing; a failure just exits.
@@ -18,13 +17,12 @@ set -euo pipefail
 host=${1:?usage: deploy.sh <host> [rev]}
 case $host in
   gw) addr=192.168.1.1 ;;
-  gw-staging) addr=${GW_STAGING_ADDR:?set GW_STAGING_ADDR to gw-staging\'s WAN address} ;;
   *) echo "unknown host: $host" >&2; exit 1 ;;
 esac
 
 git fetch -q origin
 rev=$(git rev-parse "${2:-origin/main}")
-if [ "$host" != gw-staging ] && ! git merge-base --is-ancestor "$rev" origin/main; then
+if ! git merge-base --is-ancestor "$rev" origin/main; then
   echo "$rev is not on origin/main: review and merge it first" >&2
   exit 1
 fi
