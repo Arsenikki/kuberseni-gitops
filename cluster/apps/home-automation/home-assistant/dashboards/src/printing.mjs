@@ -17,10 +17,10 @@ const SPOOLMAN_URL = 'https://spoolman.arsenikki.casa';
 const nav = (navigation_path) => ({ button_action: { tap_action: { action: 'navigate', navigation_path } }, tap_action: { action: 'navigate', navigation_path } });
 // "21.5 °C" for an entity, or "–" when it is missing or unavailable.
 // "2 h 05 min" for a duration entity (unit s, min or h), or "–".
-const dur = (e) => `{% if ${e} and ${e}.state is is_number %}{% set u = ${e}.attributes.unit_of_measurement %}`
+const dur = (e, guard = 'true') => `{% if ${guard} and ${e} and ${e}.state is is_number %}{% set u = ${e}.attributes.get('unit_of_measurement') %}`
   + `{% set sec = (${e}.state | float * (3600 if u == 'h' else 60 if u == 'min' else 1)) | int %}`
-  + `{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}–{% endif %}`;
-const fmt = (e) => `{% if ${e} and ${e}.state not in ['unknown', 'unavailable'] %}{{ ${e}.state }}{{ (' ' ~ ${e}.attributes.unit_of_measurement) if ${e}.attributes.unit_of_measurement else '' }}{% else %}–{% endif %}`;
+  + `{{ sec // 3600 }} h {{ '%02d' | format(sec % 3600 // 60) }} min{% else %}{{ 'N/A' if not (${guard}) else '–' }}{% endif %}`;
+const fmt = (e) => `{% if ${e} and ${e}.state not in ['unknown', 'unavailable'] %}{{ ${e}.state }}{% set u = ${e}.attributes.get('unit_of_measurement') %}{{ (' ' ~ u) if u else '' }}{% else %}–{% endif %}`;
 
 // ---------------------------------------------------------------- status
 // The camera wakes only while viewed and needs the chamber light, so it lives in a
@@ -41,10 +41,11 @@ const job = {
     + `{% set file = u1 | selectattr('entity_id', 'search', 'file_?name$') | first %}`
     + `{% set took = u1 | selectattr('entity_id', 'search', 'print_duration$') | first %}`
     + `{% set left = u1 | selectattr('entity_id', 'search', 'time_remaining$') | first %}`
+    + `{% set layer = states('sensor.${U1}_current_layer') | int(0) %}`
     + `{% set img = states.image | selectattr('entity_id', 'match', 'image\\\\.${U1}_') | first %}`
     + `{% if img and img.attributes.entity_picture %}<img src="{{ img.attributes.entity_picture }}" width="96" align="right">\n\n{% endif %}`
     + `{% if file and file.state not in ['unknown', 'unavailable', ''] %}**{{ file.state | regex_replace('\\\\.gcode$', '') }}**\n\n{% endif %}`
-    + `Elapsed ${dur('took')} · left ${dur('left')}`,
+    + `Elapsed ${dur('took')} · left ${dur('left', 'layer >= 1')}`,
 };
 const status = [
   heading('Snapmaker U1', 'mdi:printer-3d'),
@@ -56,7 +57,7 @@ const status = [
   }),
   stat(`sensor.${U1}_print_eta`, 'Done at', 'mdi:clock-end', {
     visibility: u1Is('printing', 'paused'),
-    state_content: [`{% set eta = states('sensor.${U1}_print_eta') %}{{ as_timestamp(eta) | timestamp_custom('%a %H:%M') if eta not in ['unknown', 'unavailable'] else '–' }}`],
+    state_content: [`{% set layer = states('sensor.${U1}_current_layer') | int(0) %}{% set eta = states('sensor.${U1}_print_eta') %}{{ 'N/A' if layer < 1 else (as_timestamp(eta) | timestamp_custom('%a %H:%M') if eta not in ['unknown', 'unavailable'] else '–') }}`],
   }),
   { type: 'custom:bubble-card', card_type: 'button', button_type: 'name', name: 'Camera', icon: 'mdi:cctv', grid_options: { columns: 6 }, ...nav(CAMERA) },
   job,
