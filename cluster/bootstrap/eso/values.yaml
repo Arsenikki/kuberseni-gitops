@@ -2,6 +2,22 @@
 # External Secrets Operator Helm values
 installCRDs: true
 
+# Tier: see cluster/apps/priority-classes/priority-classes.yaml. Every app's
+# Secrets come from ESO, so it sits with the other home-critical infra.
+# Not Argo-managed: installed by infra/scripts/bootstrap-cluster.sh, so changes
+# here need a manual `helm upgrade` (see that script).
+priorityClassName: kuberseni-critical
+
+# Requests only (no limits), so the pods are Burstable instead of BestEffort:
+# BestEffort pods are the kernel OOM killer's first victims. Stands in for the
+# request-only LimitRange the Argo-managed namespaces get (this namespace has no
+# Argo-synced directory). 7d max working set (2026-12-20): controller 121Mi,
+# cert-controller 74Mi, webhook 64Mi; CPU p95 under 2m for all three.
+resources:
+  requests:
+    cpu: 10m
+    memory: 96Mi
+
 nodeSelector:
   node-role.kubernetes.io/control-plane: ""
 tolerations:
@@ -9,6 +25,11 @@ tolerations:
     operator: Exists
 
 webhook:
+  priorityClassName: kuberseni-critical
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
   nodeSelector:
     node-role.kubernetes.io/control-plane: ""
   tolerations:
@@ -16,6 +37,11 @@ webhook:
       operator: Exists
 
 certController:
+  priorityClassName: kuberseni-critical
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
   nodeSelector:
     node-role.kubernetes.io/control-plane: ""
   tolerations:

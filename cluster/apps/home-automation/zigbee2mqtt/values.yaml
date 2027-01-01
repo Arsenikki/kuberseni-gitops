@@ -46,12 +46,18 @@ controllers:
           ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: ember
           ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE: 115200
           ZIGBEE2MQTT_CONFIG_SERIAL_PORT: tcp://zigbee-serial-proxy.home-automation.svc.cluster.local:8888
+        # Guaranteed QoS (requests == limits for cpu + memory): the kernel OOM
+        # killer ranks by QoS / request ratio, not PriorityClass, and at 214Mi
+        # used vs a 100Mi request z2m was ahead of low-value pods. 7d
+        # (2026-12-20): memory max 214Mi (limit is 1.8x); CPU p95 1m, max 15m
+        # (1m rate). 500m leaves headroom for startup / network re-interviews.
         resources:
           requests:
-            cpu: 10m
-            memory: 100Mi
+            cpu: 500m
+            memory: 384Mi
           limits:
-            memory: 500Mi
+            cpu: 500m
+            memory: 384Mi
 
 service:
   main:

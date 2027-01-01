@@ -4,3 +4,7 @@
 # `name` sets the Service/StatefulSet name: in-cluster URL
 # http://jeeves-board.jeeves-board.svc.cluster.local:8099, PVC data-jeeves-board-0.
 name: jeeves-board
+
+# Tier: see cluster/apps/priority-classes/priority-classes.yaml. The board is the
+# hand-off surface for every agent and Jeeves; it should outlive default/low pods.
+priorityClassName: kuberseni-important

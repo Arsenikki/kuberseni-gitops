@@ -19,3 +19,23 @@ cluster:
       name: none
   proxy:
     disabled: true
+machine:
+  # Memory eviction (see worker/01-worker-common.yaml): evict by priority before
+  # the kernel OOM killer acts. Control planes have ~5.1 GiB allocatable and a 7d
+  # minimum of 1.27-1.7 GiB available (2026-12-20 audit), so the thresholds are
+  # lower than on workers. evictionHard REPLACES the kubelet defaults, so the
+  # default disk thresholds are restated. The hard threshold is subtracted from
+  # allocatable (100Mi -> 300Mi).
+  kubelet:
+    extraConfig:
+      evictionSoft:
+        memory.available: 600Mi
+      evictionSoftGracePeriod:
+        memory.available: 1m
+      evictionHard:
+        memory.available: 300Mi
+        nodefs.available: 10%
+        nodefs.inodesFree: 5%
+        imagefs.available: 15%
+        imagefs.inodesFree: 5%
+      evictionMaxPodGracePeriod: 60

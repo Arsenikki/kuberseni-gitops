@@ -52,6 +52,16 @@ initContainers:
     volumeMounts:
       - name: auth
         mountPath: /mosquitto/auth
+    # requests == limits on every container (init included) => Guaranteed QoS,
+    # see the main resources below. Below the main container's values, so it
+    # adds nothing to the pod's effective request.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
 
 persistence:
   data:
@@ -76,13 +86,19 @@ podSecurityContext:
   fsGroup: 568
   fsGroupChangePolicy: OnRootMismatch
 
+# Guaranteed QoS (requests == limits for cpu + memory on every container): the
+# kernel OOM killer ranks by QoS / request ratio, not PriorityClass, so a
+# Burstable broker over its request could be killed before low-value pods.
+# Guaranteed pods get oom_score_adj -997. 7d (2026-12-20): memory max 12Mi
+# (limit is 10x); CPU p95 1.5m, max 11m, yet ~1.8% of CFS periods were
+# throttled at the old 200m limit (bursts on 2026-12-18), so CPU stays 200m.
 resources:
   requests:
-    cpu: 15m
-    memory: 64Mi
+    cpu: 200m
+    memory: 128Mi
   limits:
     cpu: 200m
-    memory: 124Mi
+    memory: 128Mi
 
 # Tier: see cluster/apps/priority-classes/priority-classes.yaml
 priorityClassName: kuberseni-critical

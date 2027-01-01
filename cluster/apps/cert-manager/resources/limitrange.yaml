@@ -1,0 +1,19 @@
+---
+# Default requests (no default limits) for cert-manager pods the chart leaves
+# unsized: controller, cainjector and webhook run with no requests, which makes
+# them BestEffort, the kernel OOM killer's first victims under memory pressure
+# (oom_score_adj 1000), even though they are kuberseni-critical. Any request moves
+# them to Burstable. No default limit is set, so nothing becomes capped.
+# Applies at pod creation only: the pods pick it up on their next restart.
+# Containers that already set requests are unaffected.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-requests
+  namespace: cert-manager
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 10m
+        memory: 64Mi

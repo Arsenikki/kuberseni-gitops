@@ -35,12 +35,15 @@ spec:
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
+          # Guaranteed QoS (requests == limits): the kernel OOM killer ranks by
+          # QoS / request ratio, not PriorityClass. 7d (2026-12-20): memory max
+          # 7Mi, CPU max 1.4m (1m rate), never throttled.
           resources:
             requests:
-              cpu: 10m
-              memory: 32Mi
+              cpu: 50m
+              memory: 64Mi
             limits:
-              cpu: 100m
+              cpu: 50m
               memory: 64Mi
           ports:
             - name: serial-tcp

@@ -27,6 +27,9 @@ spec:
       labels:
         app: alertmanager
     spec:
+      # Tier: see cluster/apps/priority-classes/priority-classes.yaml. Alerting
+      # must outlive the workloads whose failure it reports.
+      priorityClassName: kuberseni-important
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
