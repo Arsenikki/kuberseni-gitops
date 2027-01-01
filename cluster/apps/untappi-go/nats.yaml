@@ -39,7 +39,7 @@ spec:
     spec:
       containers:
         - name: nats
-          image: nats:2.10-alpine
+          image: nats:2.15-alpine
           imagePullPolicy: IfNotPresent
           # -js  enable JetStream, -sd  JetStream store dir, -m  monitoring port.
           args: ["-js", "-sd", "/data", "-m", "8222"]
