@@ -1,0 +1,41 @@
+---
+# Single-replica Longhorn class for data that can be re-derived (caches, metrics/log
+# stores whose source of truth is elsewhere, model downloads). Same parameters as the
+# chart-managed default `longhorn` class (values.yaml persistence.*), except
+# numberOfReplicas "1" and not the default class. One replica halves the space such a
+# volume takes on the Longhorn data disks; worker-02's 129 GiB disk cannot grow (thin
+# LV on the nas host, see infra/terraform/vms.tf) and fell below Longhorn's 25%
+# minimal-available on 2026-12-19. The volume is still backed up nightly to NFS.
+#
+# On 2026-12-19 these volumes were set to numberOfReplicas=1 (replica kept on
+# worker-01) by hand through the Longhorn API, so the change lives only on the Volume
+# CRs, not in git:
+#   renovate/renovate-ce-mend-renovate-ce-cache
+#   monitoring/storage-mimir-ingester-0
+#   monitoring/storage-mimir-compactor-0
+#   monitoring/storage-mimir-store-gateway-0
+#   monitoring/storage-loki-0
+#   monitoring/storage-tempo-0
+#   home-automation/wyoming-piper-data
+#   home-automation/wyoming-whisper-data
+#   jeeves-dev/data-nats-0
+# A PVC's storageClassName is immutable, so making that durable means recreating
+# those PVCs on this class (an owner step per app, not done here).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-1r
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  staleReplicaTimeout: "30"
+  fromBackup: ""
+  fsType: ext4
+  dataLocality: disabled
+  unmapMarkSnapChainRemoved: ignored
+  disableRevisionCounter: "true"
+  dataEngine: v1
+  backupTargetName: default

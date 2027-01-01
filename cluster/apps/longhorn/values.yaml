@@ -48,6 +48,32 @@ defaultSettings:
   # volume is detached (longhorn-manager setting controller), so it needs a
   # maintenance window, see PR #938.
   taintToleration: ""
+  # Stop the "snapshot ratchet" (2026-12-19). Every volume keeps the latest backup
+  # snapshot (backup-d-*, from the 02:00 backup-daily job). The daily filesystem-trim
+  # only reclaims blocks in the volume head and in removed snapshots, never inside a
+  # valid user snapshot, so blocks freed in the filesystem stay pinned in the backup
+  # snapshot and roll forward every night (seaweedfs' backup snapshot grew 3.3 -> 8.0
+  # GiB in 6 days while its filesystem held ~2 GiB). This lets the trim mark the latest
+  # snapshot and its single-child ancestors removed; snapshot-cleanup-daily (04:30)
+  # then purges them. Trade-off: the next backup has no local base snapshot, so each
+  # nightly backup re-reads the whole volume (the upload is still deduplicated by
+  # block against the backup store). Backups already on the NFS target are not
+  # touched. Manual snapshots in that chain are removed too (e.g. ha-pre-2026-10-4,
+  # z2m-pre-2-14-3), so take a Longhorn backup before relying on a snapshot.
+  # Volumes with their own unmapMarkSnapChainRemoved (not "ignored") override this.
+  removeSnapshotsDuringFilesystemTrim: true
+  # CPU request for each instance-manager pod, as % of the node's allocatable CPU.
+  # The default 12% reserved 1674m on worker-01 and 954m on worker-02 while their p95
+  # use is ~210m/~150m (p99 ~320m/~230m, 30d). 5% (~700m/~400m) still covers p99;
+  # rebuild/backup bursts (~1.6 cores peak) are not capped, since this is a request
+  # only, and the old 4-core-N5105 starvation (see concurrentReplicaRebuildPerNodeLimit)
+  # predates nas' 8-thread 5800U. Map form matches the live setting's format.
+  # Longhorn only recreates instance-manager pods for this once NO v1 volume is
+  # attached; until then pods pick it up when they are recreated anyway (node reboot,
+  # Longhorn upgrade). No forced restart.
+  guaranteedInstanceManagerCPU:
+    v1: "5"
+    v2: "5"
 
 # Backups go to a ZFS dataset on the nas host (main/longhorn-backup, recordsize=1M),
 # exported over NFS on the storage address .2 to the Longhorn workers .44/.45 only,
