@@ -16,7 +16,7 @@ spec:
   sources:
     - repoURL: https://grafana.github.io/helm-charts
       chart: mimir-distributed
-      targetRevision: 6.2.3
+      targetRevision: 6.2.4
       helm:
         valueFiles:
           - $values/cluster/apps/monitoring/mimir/values.yaml
